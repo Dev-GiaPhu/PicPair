@@ -124,7 +124,7 @@ namespace PicPair.Services
             ["current"] = ("In use", "Đang dùng"),
             ["mode_pair"] = ("Pair Link", "Nối cặp"),
             ["mode_match3"] = ("Swap 3", "Ghép 3"),
-            ["mode_pair_desc"] = ("Link two matching pictures with a path of up to 3 lines.", "Nối hai hình giống nhau bằng đường gấp tối đa 3 đoạn."),
+            ["mode_pair_desc"] = ("Link two matching pictures by the classic link rules.", "Nối hai hình giống nhau theo luật nối cổ điển."),
             ["mode_match3_desc"] = ("Swap neighbours to line up 3 of a kind.", "Đổi chỗ để xếp 3 con cùng loại."),
             ["menu_kicker"] = ("PUZZLE GAME", "TRÒ CHƠI GIẢI ĐỐ"),
             ["menu_sub"] = ("Line up three. Link two of a kind.", "Xếp ba con giống nhau. Nối hai hình giống nhau."),

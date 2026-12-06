@@ -1,113 +1,133 @@
 using PicPair.Services;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace PicPair.UI
 {
-    /// <summary>Menu card for one game mode: a small animated preview, its progress and a Play button.</summary>
+    /// <summary>
+    /// Wide menu card for one game mode: tag, big title, one-line description, "Play now" and a small
+    /// illustration on the right. The whole card is a button (opens the picture picker).
+    /// </summary>
     public sealed class ModeCard : MonoBehaviour
     {
         private GameMode mode;
         private TextMeshProUGUI progress;
-        private RectTransform preview;
+        private RectTransform art;
 
         public static ModeCard Create(RectTransform parent, GameMode mode, Vector2 pos)
         {
-            var panel = UIKit.Panel(parent, "panel", "Mode" + mode);
-            var rt = panel.rectTransform.Place(new Vector2(0.5f, 0.5f), pos, new Vector2(640, 450));
-            var card = panel.gameObject.AddComponent<ModeCard>();
-            card.mode = mode;
             bool m3 = mode == GameMode.Match3;
+            Color tint = m3 ? new Color32(243, 236, 255, 255) : new Color32(228, 246, 240, 255);
+            Color accent = m3 ? MenuScreen.Violet : MenuScreen.Teal;
+            Color circle = m3 ? new Color32(220, 206, 251, 255) : new Color32(196, 234, 222, 255);
+            var size = new Vector2(768, 250);
 
-            var title = UIKit.LocText(rt, m3 ? "mode_match3" : "mode_pair", 56, UIKit.Ink, Art.DarkOutlineMaterial, TextAlignmentOptions.Left);
-            title.color = m3 ? new Color32(255, 140, 60, 255) : UIKit.Sky;
-            title.rectTransform.Place(new Vector2(0, 1), new Vector2(44, -26), new Vector2(330, 76), new Vector2(0, 1));
-            title.textWrappingMode = TextWrappingModes.NoWrap;
+            var root = UIKit.Rect("Mode" + mode, parent).Place(new Vector2(0.5f, 0.5f), pos, size);
+            var hit = root.gameObject.AddComponent<Image>();
+            hit.color = Color.clear;
+            var visual = UIKit.Rect("Visual", root).Stretch();
+            var bg = UIKit.Img(visual, Art.Ui("card_white"), "BG", true, tint);
+            bg.rectTransform.Stretch();
+            bg.pixelsPerUnitMultiplier = 0.9f;
+            var card = root.gameObject.AddComponent<ModeCard>();
+            card.mode = mode;
 
-            var pill = UIKit.Img(rt, Art.Ui("pill_dark"), "Progress", true);
-            pill.rectTransform.Place(new Vector2(1, 1), new Vector2(-34, -30), new Vector2(230, 70), new Vector2(1, 1));
-            card.progress = UIKit.Text(pill.transform, "", 34, UIKit.Gold, Art.SoftMaterial);
-            card.progress.rectTransform.Stretch(16, 16, 0, 4);
+            // Illustration: a soft circle with a few tiles, tucked into the right side.
+            var disc = UIKit.Img(visual, Art.Ui("circle"), "Disc", false, circle);
+            disc.rectTransform.Place(new Vector2(1, 0.5f), new Vector2(-215, 6), new Vector2(200, 200));
+            card.art = UIKit.Rect("Art", visual).Place(new Vector2(1, 0.5f), new Vector2(-215, 0), new Vector2(300, 220));
+            card.BuildArt(m3);
+
+            // Tag + level
+            var tagImg = UIKit.Img(visual, Art.Ui("button_white"), "Tag", true);
+            tagImg.pixelsPerUnitMultiplier = 3f;
+            var tag = UIKit.LocText(tagImg.transform, m3 ? "tag_match3" : "tag_pair", 20, accent, null, TextAlignmentOptions.Center);
+            tag.characterSpacing = 10;
+            tag.enableAutoSizing = false;
+            tag.textWrappingMode = TextWrappingModes.NoWrap;
+            float tagW = tag.GetPreferredValues(tag.text).x + 40;
+            tagImg.rectTransform.Place(new Vector2(0, 1), new Vector2(32, -26), new Vector2(tagW, 46), new Vector2(0, 1));
+            tag.rectTransform.Stretch(0, 0, 0, 6);
+
+            card.progress = UIKit.Text(visual, "", 22, new Color(accent.r, accent.g, accent.b, 0.8f), null, TextAlignmentOptions.Left);
             card.progress.textWrappingMode = TextWrappingModes.NoWrap;
+            card.progress.rectTransform.Place(new Vector2(0, 1), new Vector2(32 + tagW + 14, -28), new Vector2(200, 40), new Vector2(0, 1));
 
-            card.preview = UIKit.Rect("Preview", rt).Place(new Vector2(0.5f, 0.5f), new Vector2(0, 35), new Vector2(560, 140));
-            card.BuildPreview(m3);
+            var title = UIKit.LocText(visual, m3 ? "mode_match3" : "mode_pair", 66, new Color32(46, 37, 87, 255), null, TextAlignmentOptions.Left);
+            title.textWrappingMode = TextWrappingModes.NoWrap;
+            title.overflowMode = TextOverflowModes.Ellipsis;
+            title.rectTransform.Place(new Vector2(0, 1), new Vector2(32, -60), new Vector2(380, 72), new Vector2(0, 1));
 
-            var desc = UIKit.LocText(rt, m3 ? "mode_match3_desc" : "mode_pair_desc", 30, new Color(UIKit.Ink.r, UIKit.Ink.g, UIKit.Ink.b, 0.8f));
-            desc.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, -58), new Vector2(570, 42));
-            desc.textWrappingMode = TextWrappingModes.NoWrap;
-            desc.enableAutoSizing = true;
-            desc.fontSizeMin = 20;
-            desc.fontSizeMax = 30;
+            var desc = UIKit.LocText(visual, m3 ? "mode_match3_desc" : "mode_pair_desc", 22, new Color32(95, 85, 133, 255), null, TextAlignmentOptions.Left);
+            desc.overflowMode = TextOverflowModes.Ellipsis;
+            desc.fontSizeMin = 18;
+            desc.lineSpacing = -8;
+            desc.rectTransform.Place(new Vector2(0, 1), new Vector2(34, -128), new Vector2(370, 54), new Vector2(0, 1));
 
-            var play = UIKit.Button(rt, "green", "play", "play", new Vector2(380, 120), () => SetPickerDialog.Open(mode), 52);
-            ((RectTransform)play.transform).Place(new Vector2(0.5f, 0), new Vector2(-62, 22), new Vector2(380, 116), new Vector2(0.5f, 0));
-            var levels = UIKit.IconButton(rt, "blue", "star", 112, () => App.I.ShowLevels(mode));
-            ((RectTransform)levels.transform).Place(new Vector2(0.5f, 0), new Vector2(200, 22), new Vector2(112, 118), new Vector2(0.5f, 0));
+            var play = UIKit.Rect("PlayNow", visual).Place(new Vector2(0, 0), new Vector2(34, 32), new Vector2(240, 42), new Vector2(0, 0));
+            var tri = UIKit.Img(play, Art.Icon("play"), "Icon", false, accent);
+            tri.rectTransform.Place(new Vector2(0, 0.5f), Vector2.zero, new Vector2(30, 30), new Vector2(0, 0.5f));
+            var playText = UIKit.LocText(play, "play_now", 30, accent, null, TextAlignmentOptions.Left);
+            playText.textWrappingMode = TextWrappingModes.NoWrap;
+            playText.rectTransform.Stretch(40, 0, 0, 4);
+
+            // Level map shortcut
+            var levels = UIKit.IconButton(visual, "white", "star", 72, () => App.I.ShowLevels(mode));
+            ((RectTransform)levels.transform).Place(new Vector2(1, 1), new Vector2(-22, -20), new Vector2(72, 76), new Vector2(1, 1));
+
+            var btn = root.gameObject.AddComponent<PicButton>();
+            btn.Visual = visual;
+            btn.OnClick = () => SetPickerDialog.Open(mode);
             card.Refresh();
             return card;
         }
 
-        private void BuildPreview(bool m3)
+        private void BuildArt(bool m3)
         {
             var cre = Art.Creatures;
             if (cre.Count == 0) return;
             Sprite pick(int i) => cre[i % cre.Count];
-            float w = 104, h = 118;
-            var tiles = new System.Collections.Generic.List<RectTransform>();
             if (m3)
             {
-                // A row of four: one piece is out of line, the arrow shows the swap that completes three.
-                int[] pics = { 6, 6, 14, 6 };
-                for (int i = 0; i < 4; i++)
-                {
-                    var t = Tile(pick(pics[i]), new Vector2(-180 + i * 120, i == 2 ? 0 : 0), w, h);
-                    tiles.Add(t);
-                }
-                var arrow = UIKit.Img(preview, Art.Icon("shuffle"), "Swap", false, UIKit.Gold);
-                arrow.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(120, 56), new Vector2(60, 60));
-                Tween.Run(arrow, "bob", 100000f, Ease.Linear, p =>
-                {
-                    if (arrow) arrow.rectTransform.localScale = Vector3.one * (1 + 0.15f * Mathf.Sin(Time.unscaledTime * 5));
-                });
+                Tile(pick(3), new Vector2(-86, -20), 100, -10);
+                Tile(pick(3), new Vector2(2, 22), 100, 6);
+                Tile(pick(3), new Vector2(90, -18), 100, 12);
             }
             else
             {
-                // Two matching tiles linked by a path that bends around a third.
-                var a = Tile(pick(3), new Vector2(-200, -10), w, h);
-                Tile(pick(21), new Vector2(0, -10), w, h);
-                var b = Tile(pick(3), new Vector2(200, -10), w, h);
-                tiles.Add(a); tiles.Add(b);
-                Line(new Vector2(-200, 60), new Vector2(-200, 74));
-                Line(new Vector2(-200, 74), new Vector2(200, 74));
-                Line(new Vector2(200, 74), new Vector2(200, 60));
-            }
-            for (int i = 0; i < tiles.Count; i++)
-            {
-                var t = tiles[i];
-                float ph = i * 0.7f;
-                Tween.Run(t, "float", 100000f, Ease.Linear, p =>
-                {
-                    if (t) t.localEulerAngles = new Vector3(0, 0, Mathf.Sin(Time.unscaledTime * 2.4f + ph) * 3f);
-                });
+                var a = new Vector2(-66, -22);
+                var b = new Vector2(66, 0);
+                Line(new Vector2(a.x, a.y + 60), new Vector2(a.x, 78));
+                Line(new Vector2(a.x, 78), new Vector2(b.x, 78));
+                Line(new Vector2(b.x, 78), new Vector2(b.x, b.y + 60));
+                Tile(pick(20), a, 104, -8);
+                Tile(pick(20), b, 104, 8);
             }
         }
 
-        private RectTransform Tile(Sprite pic, Vector2 pos, float w, float h)
+        private void Tile(Sprite pic, Vector2 pos, float w, float tilt)
         {
-            var tile = UIKit.Img(preview, Art.Tile("tile_base"), "Tile");
+            float h = w * 1.12f;
+            var tile = UIKit.Img(art, Art.Tile("tile_base"), "Tile");
             tile.rectTransform.Place(new Vector2(0.5f, 0.5f), pos, new Vector2(w, h));
+            tile.rectTransform.localEulerAngles = new Vector3(0, 0, tilt);
             var ic = UIKit.Img(tile.transform, pic, "Pic");
-            ic.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, h * 0.075f), new Vector2(w * 0.92f, w * 0.92f));
-            return tile.rectTransform;
+            ic.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, h * 0.075f), new Vector2(w * 0.82f, w * 0.82f));
+            float ph = pos.x * 0.03f;
+            var rt = tile.rectTransform;
+            Tween.Run(rt, "float", 100000f, Ease.Linear, p =>
+            {
+                if (rt) rt.localEulerAngles = new Vector3(0, 0, tilt + Mathf.Sin(Time.unscaledTime * 2f + ph) * 2.5f);
+            });
         }
 
         private void Line(Vector2 a, Vector2 b)
         {
-            var l = UIKit.Img(preview, Art.Ui("white"), "Path", false, UIKit.Gold);
+            var l = UIKit.Img(art, Art.Ui("white"), "Path", false, new Color32(22, 140, 122, 200));
             l.preserveAspect = false;
             var d = b - a;
-            l.rectTransform.Place(new Vector2(0.5f, 0.5f), (a + b) / 2f, new Vector2(Mathf.Abs(d.x) + 12, Mathf.Abs(d.y) + 12));
+            l.rectTransform.Place(new Vector2(0.5f, 0.5f), (a + b) / 2f, new Vector2(Mathf.Abs(d.x) + 6, Mathf.Abs(d.y) + 6));
             l.transform.SetAsFirstSibling();
         }
 

@@ -119,10 +119,10 @@ namespace PicPair.Services
             m = new Material(Font.material) { name = "PicPair extrude" };
             m.EnableKeyword("UNDERLAY_ON");
             m.SetColor(ShaderUtilities.ID_UnderlayColor, dark);
-            m.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, -depth);
-            m.SetFloat(ShaderUtilities.ID_UnderlayOffsetX, 0.15f);
+            m.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, -Mathf.Min(1f, depth * 0.8f));
+            m.SetFloat(ShaderUtilities.ID_UnderlayOffsetX, 0.25f);
             m.SetFloat(ShaderUtilities.ID_UnderlaySoftness, 0f);
-            m.SetFloat(ShaderUtilities.ID_UnderlayDilate, 0.05f);
+            m.SetFloat(ShaderUtilities.ID_UnderlayDilate, 0.4f);
             m.SetFloat(ShaderUtilities.ID_FaceDilate, 0.12f);
             extrude[dark] = m;
             return m;
