@@ -71,6 +71,7 @@ namespace PicPair.Services
             ["no_hints"] = ("No hints left", "Hết lượt gợi ý"),
             ["bonus_hint"] = ("+1 Hint!", "+1 Gợi ý!"),
             ["time_bonus"] = ("+{0}s", "+{0} giây"),
+            ["time_penalty"] = ("-{0}s", "-{0} giây"),
             ["generating"] = ("Building level...", "Đang tạo màn..."),
             ["new_mechanic"] = ("New twist!", "Cơ chế mới!"),
             ["got_it"] = ("Got it!", "Đã hiểu!"),

@@ -89,7 +89,12 @@ namespace PicPair.Core
                 spec.Stones = 2 + rng.Next(3) + extra / 2;
                 spec.Ice = 4 + rng.Next(5) + extra;
             }
-            else if (level >= 14)
+            else if (level >= 16)
+            {
+                spec.Stones = 2 + rng.Next(2);
+                spec.Ice = 3 + rng.Next(3);
+            }
+            else if (level >= 11)
             {
                 spec.Ice = 2 + rng.Next(3); // a taste of ice before the mixed phase
             }
@@ -99,10 +104,10 @@ namespace PicPair.Core
             int tiles = cells - spec.Stones;
             spec.Types = Math.Max(4, Math.Min(maxTypes, tiles / 4));
 
-            // Time: fair early, tightening steadily, never below 2s per pair.
-            double perPair = Math.Max(2.0, 3.8 - level * 0.05);
-            if (spec.Shift != ShiftMode.None) perPair += 0.4;
-            spec.Seconds = (int)Math.Round(tiles / 2.0 * perPair + 20);
+            // Time: tight from the start, tightening steadily, never below 1.6s per pair.
+            double perPair = Math.Max(1.6, 3.2 - level * 0.06);
+            if (spec.Shift != ShiftMode.None) perPair += 0.3;
+            spec.Seconds = (int)Math.Round(tiles / 2.0 * perPair + 10);
             return spec;
         }
     }

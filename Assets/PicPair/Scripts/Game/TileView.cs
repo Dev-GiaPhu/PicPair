@@ -26,6 +26,9 @@ namespace PicPair.Game
         private float scale;
         private bool selected, hinted, hovered, removed;
         private float phase;
+        // Pose is driven every frame from state (selected / hovered / shaking), so no tween can leave a tile tilted or lifted.
+        private float shakeStart = -10f, fxUntil;
+        private const float ShakeDur = 0.35f;
 
         public static TileView Create(Transform parent, float scale)
         {
@@ -95,21 +98,8 @@ namespace PicPair.Game
         public void SetSelected(bool on)
         {
             selected = on;
-            if (on)
-            {
-                glow.color = new Color(1f, 0.85f, 0.25f, 1f);
-                Tween.Kill(Visual, "rot");
-                Visual.ScaleTo(1.1f, 0.25f, Ease.OutBack);
-                Visual.MoveTo(new Vector2(0, 10 * scale * 4), 0.2f, Ease.OutBack);
-            }
-            else
-            {
-                if (!hinted) glow.color = new Color(1, 1, 1, 0);
-                Visual.ScaleTo(hovered ? 1.05f : 1f, 0.2f, Ease.OutBack);
-                Visual.MoveTo(Vector2.zero, 0.2f, Ease.OutCubic);
-                // Undo the selected wobble so the tile sits straight again.
-                Visual.RotateTo(0f, 0.15f, Ease.OutCubic);
-            }
+            if (on) glow.color = new Color(1f, 0.85f, 0.25f, 1f);
+            else if (!hinted) glow.color = new Color(1, 1, 1, 0);
         }
 
         public void SetHint(bool on)
@@ -121,19 +111,7 @@ namespace PicPair.Game
 
         public void ErrorShake()
         {
-            // Shake sideways while settling back to the rest position. Runs on the "move" channel so it
-            // replaces any lift tween; the old Shake restored its starting (raised) position and left the tile floating.
-            float strength = 14f * scale * 4;
-            var from = Visual.anchoredPosition;
-            var rt = Visual;
-            Tween.Kill(rt, "shake");
-            Tween.Run(rt, "move", 0.35f, Ease.Linear, p =>
-            {
-                if (!rt) return;
-                float s = strength * (1 - p) * Mathf.Sin(p * Mathf.PI * 8);
-                float k = Mathf.SmoothStep(0, 1, Mathf.Min(1, p * 1.6f));
-                rt.anchoredPosition = new Vector2(Mathf.Lerp(from.x, 0, k) + s, Mathf.Lerp(from.y, 0, k));
-            }, () => { if (rt) rt.anchoredPosition = Vector2.zero; });
+            shakeStart = Time.unscaledTime;
             baseImg.color = new Color(1f, 0.6f, 0.6f);
             baseImg.ColorTo(Color.white, 0.4f);
         }
@@ -165,6 +143,7 @@ namespace PicPair.Game
 
         public void SpinSwap(Sprite picture, bool isPhoto, bool frozen, float delay)
         {
+            fxUntil = Time.unscaledTime + delay + 0.5f;
             Tween.Run(Visual, "scale", 0.5f, Ease.Linear, p =>
             {
                 if (!Visual) return;
@@ -182,6 +161,9 @@ namespace PicPair.Game
 
         public void Appear(float delay)
         {
+            fxUntil = Time.unscaledTime + delay + 0.4f;
+            Visual.anchoredPosition = Vector2.zero;
+            Visual.localEulerAngles = Vector3.zero;
             Visual.localScale = Vector3.zero;
             Visual.ScaleTo(1f, 0.4f, Ease.OutBack, null, delay);
         }
@@ -189,17 +171,35 @@ namespace PicPair.Game
         private void Update()
         {
             if (removed) return;
+            float now = Time.unscaledTime;
             if (selected || hinted)
             {
                 var c = glow.color;
-                c.a = 0.6f + 0.4f * Mathf.Sin(Time.unscaledTime * 8f + phase);
+                c.a = 0.6f + 0.4f * Mathf.Sin(now * 8f + phase);
                 glow.color = c;
             }
-            if (selected)
-            {
-                float bob = Mathf.Sin(Time.unscaledTime * 6f) * 2.5f;
-                Visual.localEulerAngles = new Vector3(0, 0, bob);
-            }
+            if (now < fxUntil) return;
+
+            bool lift = selected || (hovered && !IsStone);
+            float targetY = selected ? 40f * scale : lift ? 24f * scale : 0f;
+            float targetS = selected ? 1.1f : lift ? 1.05f : 1f;
+            float targetR = selected ? Mathf.Sin(now * 6f) * 2.5f : 0f;
+            float shakeX = 0f;
+            float sp = (now - shakeStart) / ShakeDur;
+            if (sp >= 0f && sp < 1f) shakeX = 56f * scale * (1 - sp) * Mathf.Sin(sp * Mathf.PI * 8);
+
+            float k = 1f - Mathf.Exp(-Time.unscaledDeltaTime * 18f);
+            var pos = Visual.anchoredPosition;
+            float y = Mathf.Lerp(pos.y, targetY, k);
+            if (Mathf.Abs(y - targetY) < 0.05f) y = targetY;
+            Visual.anchoredPosition = new Vector2(shakeX, y);
+            float s = Mathf.Lerp(Visual.localScale.x, targetS, k);
+            if (Mathf.Abs(s - targetS) < 0.001f) s = targetS;
+            Visual.localScale = new Vector3(s, s, 1f);
+            float r = Visual.localEulerAngles.z; if (r > 180f) r -= 360f;
+            r = Mathf.Lerp(r, targetR, selected ? 1f : k);
+            if (Mathf.Abs(r) < 0.02f && !selected) r = 0f;
+            Visual.localEulerAngles = new Vector3(0, 0, r);
         }
 
         // ------------------------------------------------------------ input
@@ -208,20 +208,12 @@ namespace PicPair.Game
         {
             if (IsStone || removed || Application.isMobilePlatform) return;
             hovered = true;
-            if (!selected)
-            {
-                Visual.ScaleTo(1.05f, 0.15f, Ease.OutBack);
-                Visual.MoveTo(new Vector2(0, 6 * scale * 4), 0.15f, Ease.OutCubic);
-                AudioFx.Play(Sfx.Hover, 1f + UnityEngine.Random.Range(-0.05f, 0.1f), 0.35f);
-            }
+            if (!selected) AudioFx.Play(Sfx.Hover, 1f + UnityEngine.Random.Range(-0.05f, 0.1f), 0.35f);
         }
 
         public void OnPointerExit(PointerEventData e)
         {
             hovered = false;
-            if (IsStone || removed || selected) return;
-            Visual.ScaleTo(1f, 0.15f, Ease.OutCubic);
-            Visual.MoveTo(Vector2.zero, 0.15f, Ease.OutCubic);
         }
 
         public void OnPointerDown(PointerEventData e)

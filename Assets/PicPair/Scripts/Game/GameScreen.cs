@@ -15,7 +15,7 @@ namespace PicPair.Game
     public sealed class GameScreen : ScreenBase
     {
         private const int StartHints = 3, StartShuffles = 2, StartFreezes = 1;
-        private const float ComboWindow = 4f, FreezeSeconds = 10f, ReviveSeconds = 30f;
+        private const float ComboWindow = 4f, MismatchPenalty = 2f, FreezeSeconds = 10f, ReviveSeconds = 30f;
 
         private BoardView board;
         private RectTransform boardArea;
@@ -108,7 +108,15 @@ namespace PicPair.Game
             boardArea.offsetMax = new Vector2(-230, -170);
             board = BoardView.Create(boardArea);
             board.Matched += OnMatched;
-            board.Mismatched += () => { combo = 0; mismatches++; UpdateHud(); };
+            board.Mismatched += () =>
+            {
+                combo = 0;
+                mismatches++;
+                // A wrong pair costs time.
+                timeLeft = Mathf.Max(0f, timeLeft - MismatchPenalty);
+                Fx.FloatText(timerRoot, Loc.T("time_penalty", (int)MismatchPenalty), UIKit.Coral, 44, new Vector2(300, -40));
+                UpdateHud();
+            };
             board.Cleared += OnCleared;
 
             var loadPlate = UIKit.Img(Root, Art.Ui("pill_dark"), "LoadingPlate", true);
@@ -342,11 +350,6 @@ namespace PicPair.Game
                 comboText.transform.ScaleTo(1f, 0.35f, Ease.OutBack);
                 comboText.alpha = 1;
                 Tween.Run(comboText, "fade", 0.5f, Ease.Linear, p => { if (comboText) comboText.alpha = 1 - p; }, null, 1.6f);
-            }
-            if (combo >= 3)
-            {
-                timeLeft = Mathf.Min(timeTotal, timeLeft + 1f);
-                Fx.FloatText(timerRoot, Loc.T("time_bonus", 1), UIKit.Mint, 44, new Vector2(300, -40));
             }
             if (combo > 0 && combo % 5 == 0)
             {
