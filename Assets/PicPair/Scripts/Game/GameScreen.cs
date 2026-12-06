@@ -14,7 +14,7 @@ namespace PicPair.Game
     /// <summary>The play screen: HUD, board, power-ups, timer, combos and level flow.</summary>
     public sealed class GameScreen : ScreenBase
     {
-        private const int StartHints = 3, StartShuffles = 2, StartFreezes = 1;
+        private const int StartHints = 2, StartShuffles = 2, StartFreezes = 1;
         private const float ComboWindow = 4f, MismatchPenalty = 2f, FreezeSeconds = 10f, ReviveSeconds = 30f;
 
         private BoardView board;
@@ -150,8 +150,7 @@ namespace PicPair.Game
             loadingText.transform.parent.gameObject.SetActive(true);
             loadingText.transform.localScale = Vector3.one;
 
-            var (pictures, photoFlags) = BuildPicturePool(out int maxTypes);
-            spec = LevelSpec.For(level, maxTypes);
+            spec = LevelSpec.For(level, Pictures.Available);
             var task = Task.Run(() => LevelGenerator.Generate(spec));
             while (!task.IsCompleted) yield return null;
             if (token != buildToken) yield break;
@@ -163,29 +162,8 @@ namespace PicPair.Game
                 yield break;
             }
 
-            // Pick this level's pictures: player photos first, then creatures.
-            var rng = new System.Random(spec.Seed);
-            var order = new List<int>();
-            for (int i = 0; i < pictures.Count; i++) order.Add(i);
-            int photoCount = 0;
-            foreach (var f in photoFlags) if (f) photoCount++;
-            ShuffleRange(order, 0, photoCount, rng);
-            ShuffleRange(order, photoCount, order.Count, rng);
-            var typeSprites = new Sprite[spec.Types];
-            var typePhoto = new bool[spec.Types];
-            for (int t = 0; t < spec.Types; t++)
-            {
-                int idx = order[t % order.Count];
-                typeSprites[t] = pictures[idx];
-                typePhoto[t] = photoFlags[idx];
-            }
-            // Mix photos among the creature types so they aren't all in one corner of the ID space.
-            for (int i = typeSprites.Length - 1; i > 0; i--)
-            {
-                int j = rng.Next(i + 1);
-                (typeSprites[i], typeSprites[j]) = (typeSprites[j], typeSprites[i]);
-                (typePhoto[i], typePhoto[j]) = (typePhoto[j], typePhoto[i]);
-            }
+            // Pick this level's pictures: photos of the chosen set first, then animals.
+            var (typeSprites, typePhoto) = Pictures.Pick(spec.Types, spec.Seed);
 
             Canvas.ForceUpdateCanvases();
             board.Build(task.Result, typeSprites, typePhoto, spec.Seed);
@@ -198,36 +176,6 @@ namespace PicPair.Game
             AudioFx.Play(Sfx.Whoosh);
 
             if (!ShowPhaseIntro()) running = true;
-        }
-
-        private static void ShuffleRange(List<int> list, int from, int to, System.Random rng)
-        {
-            for (int i = to - 1; i > from; i--)
-            {
-                int j = rng.Next(from, i + 1);
-                (list[i], list[j]) = (list[j], list[i]);
-            }
-        }
-
-        private static (List<Sprite>, List<bool>) BuildPicturePool(out int maxTypes)
-        {
-            var sprites = new List<Sprite>();
-            var flags = new List<bool>();
-            if (SaveSystem.Data.usePhotos)
-                foreach (var p in App.I.Photos.Photos)
-                {
-                    var s = PhotoSprites.Get(p);
-                    if (s == null) continue;
-                    sprites.Add(s);
-                    flags.Add(true);
-                }
-            foreach (var c in Art.Creatures)
-            {
-                sprites.Add(c);
-                flags.Add(false);
-            }
-            maxTypes = sprites.Count;
-            return (sprites, flags);
         }
 
         private void Banner()
@@ -325,7 +273,9 @@ namespace PicPair.Game
                 case ShiftMode.CenterV: Arrow(new Vector2(0, 28), 90, 70); Arrow(new Vector2(0, -28), -90, 70); break;
                 case ShiftMode.OutwardV: Arrow(new Vector2(0, 28), -90, 70); Arrow(new Vector2(0, -28), 90, 70); break;
             }
-            ruleText.text = "<color=#FFD84D>" + Loc.T("phase_" + spec.Phase) + "</color>\n" + Loc.T("shift_" + spec.Shift);
+            // Phases 1-3 are named after their shift rule, so only the rule is shown there (no repeated words).
+            bool showPhase = spec.Phase == 0 || spec.Phase >= 4;
+            ruleText.text = (showPhase ? "<color=#FFD84D>" + Loc.T("phase_" + spec.Phase) + "</color>\n" : "") + Loc.T("shift_" + spec.Shift);
             ruleIcons.localScale = Vector3.zero;
             ruleIcons.ScaleTo(1f, 0.5f, Ease.OutElastic, null, 0.4f);
         }
@@ -351,13 +301,6 @@ namespace PicPair.Game
                 comboText.alpha = 1;
                 Tween.Run(comboText, "fade", 0.5f, Ease.Linear, p => { if (comboText) comboText.alpha = 1 - p; }, null, 1.6f);
             }
-            if (combo > 0 && combo % 5 == 0)
-            {
-                hints++;
-                Fx.FloatText((RectTransform)hintCard.transform, Loc.T("bonus_hint"), UIKit.Gold, 44);
-                hintCard.transform.Punch(0.25f);
-                AudioFx.Play(Sfx.Star, 1.3f);
-            }
             scoreText.transform.Punch(0.12f, 0.25f);
             UpdateHud();
         }
@@ -371,20 +314,20 @@ namespace PicPair.Game
             int stars = frac >= 0.5f ? 3 : frac >= 0.25f ? 2 : 1;
             score += Mathf.RoundToInt(timeLeft) * 10;
             var data = SaveSystem.Data;
-            int rank = data.Record(level, stars, score);
+            int rank = data.Record(GameMode.Pair, level, stars, score);
             SaveSystem.Save();
 
             AudioFx.Play(Sfx.Win);
             Haptics.Heavy();
             Fx.Confetti();
-            int best = data.ScoreOf(level);
+            int best = data.pair.ScoreOf(level);
             Tween.Delay(0.6f, () =>
             {
                 var d = Dialog.Create<ResultDialog>();
                 d.SetupWin(level, stars, score, best,
                     () => StartLevel(level + 1),
                     () => StartLevel(level),
-                    () => App.I.Show(App.I.Levels), rank);
+                    () => App.I.ShowLevels(GameMode.Pair), rank);
             });
         }
 
@@ -411,7 +354,7 @@ namespace PicPair.Game
                         AudioFx.Play(Sfx.Freeze, 1.5f);
                     },
                     () => StartLevel(level),
-                    () => App.I.Show(App.I.Levels));
+                    () => App.I.ShowLevels(GameMode.Pair));
             });
         }
 
@@ -505,7 +448,7 @@ namespace PicPair.Game
             if (!running && !ending && board.Model == null) return;
             var d = Dialog.Create<PauseDialog>();
             d.OnRestart = () => StartLevel(level);
-            d.OnLevels = () => App.I.Show(App.I.Levels);
+            d.OnLevels = () => App.I.ShowLevels(GameMode.Pair);
         }
 
         public void AutoPause()

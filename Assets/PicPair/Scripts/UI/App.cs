@@ -27,6 +27,7 @@ namespace PicPair.UI
         public MenuScreen Menu { get; private set; }
         public LevelMapScreen Levels { get; private set; }
         public GameScreen Game { get; private set; }
+        public Match3Screen Match3 { get; private set; }
         public PhotosScreen PhotosPage { get; private set; }
 
         private ScreenBase current;
@@ -60,8 +61,14 @@ namespace PicPair.UI
             if (Arg("-picpair-lang") is string lang) Loc.Init(lang == "vi" ? Lang.Vi : Lang.En);
             if (Arg("-picpair-theme") is string theme) Art.SetTheme(theme);
 
-            Photos = new PhotoStore();
+            Photos = new PhotoStore { LegacySetName = Loc.T("photo_set_n", 1) };
             Photos.Load();
+            if (SaveSystem.Data.photoSet == "?")
+            {
+                // First run after photo sets were added: keep using the old photos if the player had any.
+                SaveSystem.Data.photoSet = Photos.Sets.Count > 0 ? Photos.Sets[0].Id : "";
+                SaveSystem.Save();
+            }
 
             EnsureEventSystem();
             AudioFx.Create(transform);
@@ -80,6 +87,7 @@ namespace PicPair.UI
             Menu = ScreenBase.Create<MenuScreen>(ScreensRoot);
             Levels = ScreenBase.Create<LevelMapScreen>(ScreensRoot);
             Game = ScreenBase.Create<GameScreen>(ScreensRoot);
+            Match3 = ScreenBase.Create<Match3Screen>(ScreensRoot);
             PhotosPage = ScreenBase.Create<PhotosScreen>(ScreensRoot);
             current = null;
             Show(Menu, false);
@@ -106,27 +114,39 @@ namespace PicPair.UI
             var args = System.Environment.GetCommandLineArgs();
             bool quick = System.Array.IndexOf(args, "-picpair-quick") >= 0;
             int photoIdx = System.Array.IndexOf(args, "-picpair-photo");
-            var added = new List<Photo>();
+            var d = SaveSystem.Data;
+            string backup = JsonUtility.ToJson(d); // the tour must not change the real save
+            PhotoSet tourSet = null;
             if (photoIdx >= 0 && photoIdx + 1 < args.Length)
             {
                 var tex = ImageUtil.LoadFile(args[photoIdx + 1]);
-                if (tex != null && Photos.Add(tex, out _)) added.Add(Photos.Photos[Photos.Photos.Count - 1]);
-                if (tex != null) Destroy(tex);
+                if (tex != null)
+                {
+                    tourSet = Photos.CreateSet("Tour");
+                    Photos.Add(tourSet, tex, out _);
+                    Destroy(tex);
+                    d.photoSet = tourSet.Id;
+                }
             }
             string P(string n) => System.IO.Path.Combine(folder, n + ".png");
-            int savedUnlocked = SaveSystem.Data.unlocked;
-            SaveSystem.Data.unlocked = Mathf.Max(savedUnlocked, 24);
+            d.pair.unlocked = Mathf.Max(d.pair.unlocked, 24);
+            d.match3.unlocked = Mathf.Max(d.match3.unlocked, 12);
             yield return wait;
             ScreenCapture.CaptureScreenshot(P("01_menu"));
             yield return wait;
             if (!quick)
             {
-                Show(Levels);
+                ShowLevels(GameMode.Pair);
                 yield return wait;
                 ScreenCapture.CaptureScreenshot(P("02_levels"));
                 yield return wait;
+                SetPickerDialog.Open(GameMode.Match3);
+                yield return wait;
+                ScreenCapture.CaptureScreenshot(P("16_picker"));
+                yield return wait;
+                CloseAllDialogs();
             }
-            SaveSystem.Data.seenTips.Add(1);
+            d.seenTips.Add(1);
             OpenLevel(7);
             yield return new WaitForSecondsRealtime(2.5f);
             ScreenCapture.CaptureScreenshot(P("03_game"));
@@ -157,6 +177,43 @@ namespace PicPair.UI
                 ScreenCapture.CaptureScreenshot(P("08_level23"));
                 yield return wait;
             }
+
+            // Swap 3: first level shows the how-to tip, then a collect level and an ice level.
+            OpenLevel(GameMode.Match3, 1);
+            yield return new WaitForSecondsRealtime(2.5f);
+            ScreenCapture.CaptureScreenshot(P("17_m3_tip"));
+            yield return wait;
+            CloseAllDialogs();
+            d.seenTips.Add(201);
+            d.seenTips.Add(202);
+            d.seenTips.Add(203);
+            OpenLevel(GameMode.Match3, 5);
+            yield return new WaitForSecondsRealtime(2.5f);
+            ScreenCapture.CaptureScreenshot(P("18_m3_collect"));
+            yield return wait;
+            if (!quick)
+            {
+                Match3.DebugPlayMove();
+                yield return new WaitForSecondsRealtime(0.3f);
+                ScreenCapture.CaptureScreenshot(P("19_m3_move"));
+                yield return new WaitForSecondsRealtime(2.5f);
+                OpenLevel(GameMode.Match3, 9);
+                yield return new WaitForSecondsRealtime(2.5f);
+                ScreenCapture.CaptureScreenshot(P("20_m3_ice"));
+                yield return wait;
+                Match3.DebugWin();
+                yield return new WaitForSecondsRealtime(2.6f);
+                ScreenCapture.CaptureScreenshot(P("21_m3_win"));
+                yield return wait;
+                CloseAllDialogs();
+                ShowLevels(GameMode.Match3);
+                yield return wait;
+                ScreenCapture.CaptureScreenshot(P("22_m3_levels"));
+                yield return wait;
+                OpenLevel(7);
+                yield return new WaitForSecondsRealtime(2.5f);
+            }
+
             Dialog.Create<SettingsDialog>();
             yield return wait;
             ScreenCapture.CaptureScreenshot(P("09_settings"));
@@ -192,22 +249,19 @@ namespace PicPair.UI
                 ScreenCapture.CaptureScreenshot(P("15_leaderboard"));
                 yield return wait;
                 CloseAllDialogs();
-            }
-            if (!quick)
-            {
                 Show(PhotosPage);
+                if (tourSet != null) PhotosPage.DebugShow(tourSet);
                 yield return wait;
                 ScreenCapture.CaptureScreenshot(P("13_photos"));
                 yield return wait;
-                App.I.Confirm(Loc.T("reset_confirm"), null);
+                NameDialog.Open("new_set", "Gia đình", null);
                 yield return wait;
-                ScreenCapture.CaptureScreenshot(P("14_confirm"));
+                ScreenCapture.CaptureScreenshot(P("14_name"));
                 yield return wait;
+                CloseAllDialogs();
             }
-            foreach (var p in added) Photos.Delete(p);
-            SaveSystem.ResetProgress();
-            SaveSystem.Data.seenTips.Clear();
-            SaveSystem.Save();
+            if (tourSet != null) Photos.DeleteSet(tourSet);
+            SaveSystem.Restore(backup);
             Application.Quit();
         }
 
@@ -309,10 +363,28 @@ namespace PicPair.UI
             screen.Show(animate);
         }
 
-        public void OpenLevel(int level)
+        public void OpenLevel(int level) => OpenLevel(GameMode.Pair, level);
+
+        public void OpenLevel(GameMode mode, int level)
         {
-            Show(Game);
-            Game.StartLevel(level);
+            LeaderboardDialog.LastMode = mode;
+            if (mode == GameMode.Match3)
+            {
+                Show(Match3);
+                Match3.StartLevel(level);
+            }
+            else
+            {
+                Show(Game);
+                Game.StartLevel(level);
+            }
+        }
+
+        public void ShowLevels(GameMode mode)
+        {
+            Levels.Mode = mode;
+            if (current == Levels) Levels.Refresh();
+            Show(Levels);
         }
 
         // ------------------------------------------------------------ dialogs & toasts
@@ -352,7 +424,7 @@ namespace PicPair.UI
 
         private void OnApplicationPause(bool paused)
         {
-            if (paused && !touring) { SaveSystem.Save(); Game?.AutoPause(); }
+            if (paused && !touring) { SaveSystem.Save(); Game?.AutoPause(); Match3?.AutoPause(); }
         }
 
         private void OnApplicationQuit() => SaveSystem.Save();

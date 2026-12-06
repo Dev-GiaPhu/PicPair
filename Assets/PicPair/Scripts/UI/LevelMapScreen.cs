@@ -17,6 +17,8 @@ namespace PicPair.UI
             new Color32(180, 140, 255, 255), new Color32(255, 107, 107, 255)
         };
 
+        public GameMode Mode = GameMode.Pair;
+        private TextMeshProUGUI titleText;
         private ScrollRect scroll;
         private RectTransform content;
         private TextMeshProUGUI starsText;
@@ -31,7 +33,8 @@ namespace PicPair.UI
 
             var title = UIKit.Img(Root, Art.Ui("ribbon"), "Ribbon", true).rectTransform;
             title.Place(new Vector2(0.5f, 1), new Vector2(0, -10), new Vector2(720, 160), new Vector2(0.5f, 1));
-            var tt = UIKit.LocText(title, "levels", 64, Color.white, Art.TitleMaterial);
+            titleText = UIKit.Text(title, "", 64, Color.white, Art.TitleMaterial);
+            var tt = titleText;
             tt.rectTransform.Stretch(150, 150, 16, 44);
 
             var pill = UIKit.Img(Root, Art.Ui("pill_dark"), "Stars", true).rectTransform;
@@ -70,8 +73,11 @@ namespace PicPair.UI
             scroll.onValueChanged.AddListener(_ => MaybeExtend());
         }
 
-        protected override void OnShown()
+        protected override void OnShown() => Refresh();
+
+        public void Refresh()
         {
+            titleText.text = Loc.T(Mode == GameMode.Match3 ? "mode_match3" : "mode_pair");
             Rebuild();
             Canvas.ForceUpdateCanvases();
             ScrollToCurrent();
@@ -85,8 +91,9 @@ namespace PicPair.UI
             nodes.Clear();
             built = 0;
             currentNode = null;
-            starsText.text = SaveSystem.Data.TotalStars.ToString();
-            Extend(Mathf.Max(40, SaveSystem.Data.unlocked + 25));
+            var prog = SaveSystem.Data.Of(Mode);
+            starsText.text = prog.TotalStars.ToString();
+            Extend(Mathf.Max(40, prog.unlocked + 25));
         }
 
         private void MaybeExtend()
@@ -99,10 +106,10 @@ namespace PicPair.UI
 
         private void Extend(int upTo)
         {
-            var d = SaveSystem.Data;
+            var d = SaveSystem.Data.Of(Mode);
             for (int lv = built + 1; lv <= upTo; lv++)
             {
-                int phase = LevelSpec.PhaseOf(lv);
+                int phase = Mode == GameMode.Match3 ? GoalColour(lv) : LevelSpec.PhaseOf(lv);
                 var pos = NodePos(lv);
 
                 // path dots to the previous node
@@ -121,7 +128,7 @@ namespace PicPair.UI
                 }
 
                 // phase banner
-                if (lv == 1 || lv == 6 || lv == 11 || lv == 16 || lv == 21)
+                if (Mode == GameMode.Pair && (lv == 1 || lv == 6 || lv == 11 || lv == 16 || lv == 21))
                 {
                     var banner = UIKit.Img(content, Art.Ui("pill_dark"), "Phase", true).rectTransform;
                     banner.anchorMin = banner.anchorMax = new Vector2(0, 0.5f);
@@ -138,7 +145,9 @@ namespace PicPair.UI
             content.sizeDelta = new Vector2(StartX * 2 + (built - 1) * Spacing, 0);
         }
 
-        private GameObject MakeNode(int lv, Vector2 pos, int phase, SaveData d)
+        private static int GoalColour(int lv) => lv % 3 == 1 ? 2 : lv % 3 == 2 ? 3 : 1;
+
+        private GameObject MakeNode(int lv, Vector2 pos, int phase, ModeProgress d)
         {
             bool locked = lv > d.unlocked;
             bool current = lv == d.unlocked;
@@ -181,7 +190,7 @@ namespace PicPair.UI
                     App.I.Toast(Loc.T("locked"));
                     return;
                 }
-                App.I.OpenLevel(lv);
+                App.I.OpenLevel(Mode, lv);
             };
 
             if (current)

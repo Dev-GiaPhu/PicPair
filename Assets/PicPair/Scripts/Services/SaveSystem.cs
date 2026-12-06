@@ -4,51 +4,109 @@ using UnityEngine;
 
 namespace PicPair.Services
 {
+    /// <summary>The two ways to play. Both share the same pictures (animals and the player's photo sets).</summary>
+    public enum GameMode { Pair = 0, Match3 = 1 }
+
     /// <summary>One cleared level, for the on-device leaderboard.</summary>
     [Serializable]
     public sealed class RunRecord
     {
-        public int level, score, stars;
+        public int mode, level, score, stars;
         public long ticks;
     }
 
+    /// <summary>Levels, stars and best scores of one game mode.</summary>
     [Serializable]
-    public sealed class SaveData
+    public sealed class ModeProgress
     {
-        public int version = 1;
         public int unlocked = 1;
         public List<int> stars = new List<int>();
         public List<int> scores = new List<int>();
-        public bool sound = true;
-        public bool music = true;
-        public bool haptics = true;
-        public int language = -1;
-        public bool usePhotos = true;
-        public string theme = "candy";
-        public List<RunRecord> records = new List<RunRecord>();
-        public List<int> seenTips = new List<int>();
 
         public int StarsOf(int level) => level - 1 < stars.Count && level >= 1 ? stars[level - 1] : 0;
         public int ScoreOf(int level) => level - 1 < scores.Count && level >= 1 ? scores[level - 1] : 0;
+        public int BestLevel => Math.Max(0, unlocked - 1);
 
         public int TotalStars
         {
             get { int s = 0; foreach (var v in stars) s += v; return s; }
         }
+    }
 
-        /// <returns>The run's 1-based place on the leaderboard, or 0 if it did not make it.</returns>
-        public int Record(int level, int starCount, int score)
+    [Serializable]
+    public sealed class SaveData
+    {
+        public int version = 2;
+        public ModeProgress pair = new ModeProgress();
+        public ModeProgress match3 = new ModeProgress();
+        public bool sound = true;
+        public bool music = true;
+        public bool haptics = true;
+        public int language = -1;
+        /// <summary>Id of the photo set used for tiles; "" = animals only; "?" = not decided yet (older saves).</summary>
+        public string photoSet = "?";
+        public string theme = "candy";
+        public List<RunRecord> records = new List<RunRecord>();
+        public List<int> seenTips = new List<int>();
+
+        // Version 1 fields, read once and moved into "pair".
+        public int unlocked = 1;
+        public List<int> stars = new List<int>();
+        public List<int> scores = new List<int>();
+        public bool usePhotos = true;
+
+        public ModeProgress Of(GameMode m) => m == GameMode.Match3 ? match3 : pair;
+
+        public int TotalStars => pair.TotalStars + match3.TotalStars;
+
+        /// <returns>The run's 1-based place on that mode's leaderboard, or 0 if it did not make it.</returns>
+        public int Record(GameMode mode, int level, int starCount, int score)
         {
-            while (stars.Count < level) stars.Add(0);
-            while (scores.Count < level) scores.Add(0);
-            stars[level - 1] = Math.Max(stars[level - 1], starCount);
-            scores[level - 1] = Math.Max(scores[level - 1], score);
-            unlocked = Math.Max(unlocked, level + 1);
-            var rec = new RunRecord { level = level, score = score, stars = starCount, ticks = DateTime.Now.Ticks };
+            var p = Of(mode);
+            while (p.stars.Count < level) p.stars.Add(0);
+            while (p.scores.Count < level) p.scores.Add(0);
+            p.stars[level - 1] = Math.Max(p.stars[level - 1], starCount);
+            p.scores[level - 1] = Math.Max(p.scores[level - 1], score);
+            p.unlocked = Math.Max(p.unlocked, level + 1);
+            var rec = new RunRecord { mode = (int)mode, level = level, score = score, stars = starCount, ticks = DateTime.Now.Ticks };
             records.Add(rec);
             records.Sort((a, b) => b.score.CompareTo(a.score));
-            if (records.Count > 50) records.RemoveRange(50, records.Count - 50);
-            return records.IndexOf(rec) + 1;
+            // Keep the best 40 of each mode.
+            var kept = new List<RunRecord>();
+            int[] count = new int[2];
+            foreach (var r in records)
+            {
+                int m = Mathf.Clamp(r.mode, 0, 1);
+                if (count[m]++ < 40) kept.Add(r);
+            }
+            records = kept;
+            int rank = 0;
+            foreach (var r in records)
+            {
+                if (r.mode != rec.mode) continue;
+                rank++;
+                if (r == rec) return rank;
+            }
+            return 0;
+        }
+
+        public List<RunRecord> RecordsOf(GameMode mode) => records.FindAll(r => r.mode == (int)mode);
+
+        internal void Migrate()
+        {
+            if (pair == null) pair = new ModeProgress();
+            if (match3 == null) match3 = new ModeProgress();
+            if (records == null) records = new List<RunRecord>();
+            if (version < 2)
+            {
+                pair.unlocked = Math.Max(1, unlocked);
+                pair.stars = stars ?? new List<int>();
+                pair.scores = scores ?? new List<int>();
+                stars = new List<int>();
+                scores = new List<int>();
+                if (!usePhotos) photoSet = "";
+                version = 2;
+            }
         }
     }
 
@@ -63,13 +121,19 @@ namespace PicPair.Services
             try
             {
                 var json = PlayerPrefs.GetString(Key, "");
-                Data = string.IsNullOrEmpty(json) ? new SaveData() : JsonUtility.FromJson<SaveData>(json) ?? new SaveData();
+                if (string.IsNullOrEmpty(json)) Data = new SaveData();
+                else
+                {
+                    Data = JsonUtility.FromJson<SaveData>(json) ?? new SaveData();
+                    if (!json.Contains("\"version\":2")) Data.version = Math.Min(Data.version, 1);
+                }
             }
             catch (Exception e)
             {
                 Debug.LogWarning("[PicPair] Save data unreadable, starting fresh: " + e.Message);
                 Data = new SaveData();
             }
+            Data.Migrate();
         }
 
         public static void Save()
@@ -78,10 +142,18 @@ namespace PicPair.Services
             PlayerPrefs.Save();
         }
 
+        /// <summary>Put back a save taken with JsonUtility.ToJson (dev tools).</summary>
+        public static void Restore(string json)
+        {
+            Data = JsonUtility.FromJson<SaveData>(json) ?? new SaveData();
+            Data.Migrate();
+            Save();
+        }
+
         public static void ResetProgress()
         {
             var d = Data;
-            Data = new SaveData { sound = d.sound, music = d.music, haptics = d.haptics, language = d.language, usePhotos = d.usePhotos, theme = d.theme };
+            Data = new SaveData { sound = d.sound, music = d.music, haptics = d.haptics, language = d.language, photoSet = d.photoSet, theme = d.theme };
             Save();
         }
     }

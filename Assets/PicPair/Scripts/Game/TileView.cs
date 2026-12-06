@@ -168,10 +168,91 @@ namespace PicPair.Game
             Visual.ScaleTo(1f, 0.4f, Ease.OutBack, null, delay);
         }
 
+        // ------------------------------------------------------------ swap-mode specials
+
+        private RectTransform specialUnder, specialOver;
+        private Image specialGlow;
+        public M3Special Special { get; private set; }
+
+        /// <summary>Marks a swap-mode special piece: line clearer (arrows), bomb (glow + ring) or rainbow (star).</summary>
+        public void SetSpecial(M3Special s)
+        {
+            Special = s;
+            if (specialUnder != null) Destroy(specialUnder.gameObject);
+            if (specialOver != null) Destroy(specialOver.gameObject);
+            specialUnder = specialOver = null;
+            specialGlow = null;
+            if (s == M3Special.None) return;
+
+            float face = FaceW * scale;
+            var centre = new Vector2(0, FaceLift * scale);
+            specialUnder = UIKit.Rect("SpecialUnder", Visual).Place(new Vector2(0.5f, 0.5f), centre, new Vector2(face, face));
+            specialUnder.SetSiblingIndex(baseImg.transform.GetSiblingIndex() + 1);
+            specialOver = UIKit.Rect("SpecialOver", Visual).Place(new Vector2(0.5f, 0.5f), centre, new Vector2(face, face));
+            specialOver.SetSiblingIndex(icon.transform.GetSiblingIndex() + 1);
+
+            switch (s)
+            {
+                case M3Special.LineH:
+                case M3Special.LineV:
+                {
+                    var stripe = UIKit.Img(specialUnder, Art.Ui("white"), "Stripe", false, new Color(1f, 0.86f, 0.3f, 0.55f));
+                    stripe.preserveAspect = false;
+                    stripe.rectTransform.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(face * 0.96f, face * 0.24f));
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        var arrow = UIKit.Img(specialOver, Art.Icon("back"), "Arrow", false, Color.white);
+                        arrow.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(side * face * 0.36f, 0), new Vector2(face * 0.34f, face * 0.34f));
+                        arrow.rectTransform.localEulerAngles = new Vector3(0, 0, side < 0 ? 0 : 180);
+                    }
+                    if (s == M3Special.LineV) { specialUnder.localEulerAngles = specialOver.localEulerAngles = new Vector3(0, 0, 90); }
+                    break;
+                }
+                case M3Special.Bomb:
+                {
+                    specialGlow = UIKit.Img(specialUnder, Art.Fx("glow"), "Glow", false, new Color(1f, 0.55f, 0.2f, 0.9f));
+                    specialGlow.rectTransform.Stretch(-face * 0.1f, -face * 0.1f, -face * 0.1f, -face * 0.1f);
+                    var ring = UIKit.Img(specialOver, Art.Ui("ring"), "Ring", false, new Color(1f, 0.8f, 0.25f, 1f));
+                    ring.rectTransform.Stretch(face * 0.02f, face * 0.02f, face * 0.02f, face * 0.02f);
+                    break;
+                }
+                case M3Special.Rainbow:
+                {
+                    specialGlow = UIKit.Img(specialUnder, Art.Fx("glow"), "Glow", false, Color.white);
+                    specialGlow.rectTransform.Stretch(-face * 0.15f, -face * 0.15f, -face * 0.15f, -face * 0.15f);
+                    var star = UIKit.Img(specialOver, Art.Ui("star_full"), "Star");
+                    star.rectTransform.Stretch(face * 0.1f, face * 0.1f, face * 0.1f, face * 0.1f);
+                    icon.gameObject.SetActive(false);
+                    break;
+                }
+            }
+        }
+
+        private void AnimateSpecial(float now)
+        {
+            if (Special == M3Special.None || specialOver == null) return;
+            switch (Special)
+            {
+                case M3Special.LineH:
+                case M3Special.LineV:
+                    float k = 1f + 0.08f * Mathf.Sin(now * 7f + phase);
+                    specialOver.localScale = new Vector3(k, 1, 1);
+                    break;
+                case M3Special.Bomb:
+                    if (specialGlow != null) specialGlow.rectTransform.localScale = Vector3.one * (1f + 0.12f * Mathf.Sin(now * 6f + phase));
+                    break;
+                case M3Special.Rainbow:
+                    if (specialGlow != null) specialGlow.color = Color.HSVToRGB(Mathf.Repeat(now * 0.5f + phase, 1f), 0.6f, 1f);
+                    specialOver.localEulerAngles = new Vector3(0, 0, now * 90f);
+                    break;
+            }
+        }
+
         private void Update()
         {
             if (removed) return;
             float now = Time.unscaledTime;
+            AnimateSpecial(now);
             if (selected || hinted)
             {
                 var c = glow.color;

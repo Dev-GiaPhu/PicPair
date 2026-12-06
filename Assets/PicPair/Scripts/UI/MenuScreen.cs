@@ -11,7 +11,7 @@ namespace PicPair.UI
     {
         private readonly List<RectTransform> letters = new List<RectTransform>();
         private readonly List<(RectTransform rt, float phase, float speed)> floaters = new List<(RectTransform, float, float)>();
-        private TextMeshProUGUI starsText, levelText;
+        private TextMeshProUGUI starsText;
 
         protected override void Build()
         {
@@ -19,8 +19,8 @@ namespace PicPair.UI
             var cre = Art.Creatures;
             var spots = new[]
             {
-                new Vector2(-760, 300), new Vector2(-560, -330), new Vector2(-820, -40), new Vector2(760, 320),
-                new Vector2(600, -340), new Vector2(840, 0), new Vector2(-330, 400), new Vector2(330, 410),
+                new Vector2(-780, 330), new Vector2(-850, -300), new Vector2(-850, 20), new Vector2(780, 320),
+                new Vector2(850, -300), new Vector2(850, 20), new Vector2(-600, 440), new Vector2(600, 450),
             };
             for (int i = 0; i < spots.Length && cre.Count > 0; i++)
             {
@@ -33,7 +33,7 @@ namespace PicPair.UI
             }
 
             // Title
-            var title = UIKit.Rect("Title", Root).Place(new Vector2(0.5f, 0.5f), new Vector2(0, 250), new Vector2(1000, 240));
+            var title = UIKit.Rect("Title", Root).Place(new Vector2(0.5f, 0.5f), new Vector2(0, 300), new Vector2(1000, 240));
             string word = "PicPair";
             Color[] cols = { UIKit.Gold, UIKit.Coral, UIKit.Sky, UIKit.Mint, new Color32(180, 140, 255, 255), new Color32(255, 162, 76, 255), UIKit.Gold };
             var widths = new float[word.Length];
@@ -57,61 +57,45 @@ namespace PicPair.UI
             }
             // Tagline on its own plate so it never sits on the patterned background.
             var tagPlate = UIKit.Img(Root, Art.Ui("pill_dark"), "TagPlate", true);
-            tagPlate.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 100), new Vector2(1060, 80));
+            tagPlate.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 150), new Vector2(1060, 80));
             var tag = UIKit.LocText(tagPlate.transform, "tagline", 42, Color.white, Art.SoftMaterial);
             tag.rectTransform.Stretch(40, 40, 0, 4);
             tag.textWrappingMode = TextWrappingModes.NoWrap;
 
-            // Buttons
-            var play = UIKit.Button(Root, "green", "play", "play", new Vector2(560, 180), () =>
-            {
-                App.I.OpenLevel(Mathf.Max(1, SaveSystem.Data.unlocked));
-            }, 70);
-            ((RectTransform)play.transform).Place(new Vector2(0.5f, 0.5f), new Vector2(0, -90), new Vector2(560, 180));
-            Tween.Run(play, "breathe", 100000f, Ease.Linear, p =>
-            {
-                if (!play) return;
-                float s = 1 + 0.035f * Mathf.Sin(Time.unscaledTime * 3.2f);
-                play.transform.localScale = new Vector3(s, s, 1);
-            });
+            // Two game modes, side by side. Each card: preview, name, progress, Play (asks which pictures to use).
+            pairCard = ModeCard.Create(Root, GameMode.Pair, new Vector2(-340, -160));
+            match3Card = ModeCard.Create(Root, GameMode.Match3, new Vector2(340, -160));
 
-            var row = UIKit.Rect("Row", Root).Place(new Vector2(0.5f, 0.5f), new Vector2(0, -290), new Vector2(1100, 140));
-            var levels = UIKit.Button(row, "blue", "levels", "star", new Vector2(400, 130), () => App.I.Show(App.I.Levels), 44);
-            ((RectTransform)levels.transform).Place(new Vector2(0.5f, 0.5f), new Vector2(-330, 0), new Vector2(400, 130));
-            var photos = UIKit.Button(row, "purple", "my_photos", "photo", new Vector2(440, 130), () => App.I.Show(App.I.PhotosPage), 44);
-            ((RectTransform)photos.transform).Place(new Vector2(0.5f, 0.5f), new Vector2(110, 0), new Vector2(440, 130));
-            var settings = UIKit.IconButton(row, "orange", "gear", 130, () => Dialog.Create<SettingsDialog>());
-            ((RectTransform)settings.transform).Place(new Vector2(0.5f, 0.5f), new Vector2(460, 0), new Vector2(130, 136));
+            // Corner buttons
+            var settings = UIKit.IconButton(Root, "orange", "gear", 116, () => Dialog.Create<SettingsDialog>());
+            ((RectTransform)settings.transform).Place(new Vector2(1, 1), new Vector2(-40, -36), new Vector2(116, 122), new Vector2(1, 1));
             var board = UIKit.IconButton(Root, "yellow", "trophy", 116, () => Dialog.Create<LeaderboardDialog>());
-            ((RectTransform)board.transform).Place(new Vector2(1, 1), new Vector2(-40, -36), new Vector2(116, 122), new Vector2(1, 1));
+            ((RectTransform)board.transform).Place(new Vector2(1, 1), new Vector2(-176, -36), new Vector2(116, 122), new Vector2(1, 1));
+            var photos = UIKit.Button(Root, "purple", "my_photos", "photo", new Vector2(420, 116), () => App.I.Show(App.I.PhotosPage), 40);
+            ((RectTransform)photos.transform).Place(new Vector2(0, 0), new Vector2(40, 36), new Vector2(420, 116), new Vector2(0, 0));
 
-            // Progress pill
+            // Total stars
             var pill = UIKit.Img(Root, Art.Ui("pill_dark"), "Progress", true).rectTransform;
-            pill.Place(new Vector2(0, 1), new Vector2(40, -40), new Vector2(500, 100), new Vector2(0, 1));
+            pill.Place(new Vector2(0, 1), new Vector2(40, -40), new Vector2(280, 100), new Vector2(0, 1));
             var star = UIKit.Img(pill, Art.Ui("star_full"), "Star");
             star.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(10, 4), new Vector2(100, 100));
-            starsText = UIKit.Text(pill, "", 44, Color.white, Art.SoftMaterial, TextAlignmentOptions.Left);
-            starsText.rectTransform.Stretch(116, 300, 0, 6);
+            starsText = UIKit.Text(pill, "", 48, Color.white, Art.SoftMaterial, TextAlignmentOptions.Right);
+            starsText.rectTransform.Stretch(116, 34, 0, 6);
             starsText.textWrappingMode = TextWrappingModes.NoWrap;
-            var sep = UIKit.Img(pill, Art.Ui("white"), "Sep", false, new Color(1, 1, 1, 0.25f));
-            sep.preserveAspect = false;
-            sep.rectTransform.Place(new Vector2(1, 0.5f), new Vector2(-290, 0), new Vector2(4, 56));
-            levelText = UIKit.Text(pill, "", 44, UIKit.Gold, Art.SoftMaterial);
-            levelText.rectTransform.Stretch(220, 20, 0, 6);
-            levelText.textWrappingMode = TextWrappingModes.NoWrap;
             Loc.Changed += RefreshProgress;
         }
+
+        private ModeCard pairCard, match3Card;
 
         private void OnDestroy() => Loc.Changed -= RefreshProgress;
 
         private void RefreshProgress()
         {
             if (starsText == null) return;
-            var d = SaveSystem.Data;
-            starsText.text = d.TotalStars.ToString();
-            levelText.text = Loc.T("level_n", Mathf.Max(1, d.unlocked));
+            starsText.text = SaveSystem.Data.TotalStars.ToString();
+            pairCard.Refresh();
+            match3Card.Refresh();
         }
-
         protected override void OnShown()
         {
             RefreshProgress();

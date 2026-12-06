@@ -59,13 +59,13 @@ namespace PicPair.EditorTools
             Icons();
             Fx();
             Vignette();
-            Creatures.GenerateAll(Root + "creatures/");
+            SheetSlicer.SliceAll(Root + "creatures/");
             AssetDatabase.Refresh();
             Debug.Log("[PicPair] Art generated.");
         }
 
         /// <summary>Batch: only the creatures (fast preview).</summary>
-        public static void BatchCreatures() => Creatures.GenerateAll(Root + "creatures/");
+        public static void BatchCreatures() => SheetSlicer.SliceAll(Root + "creatures/");
 
         /// <summary>Only the style sprites (fast; used when tweaking styles).</summary>
         [MenuItem("PicPair/Generate Styles + Icons")]

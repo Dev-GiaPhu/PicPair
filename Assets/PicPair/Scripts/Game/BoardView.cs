@@ -329,7 +329,7 @@ namespace PicPair.Game
                 if (!t.IsStone && !t.Frozen && (!hint.HasValue || (t != hint.Value.a && t != hint.Value.b))) { busyUntil = 0; OnTileClicked(t); return; }
         }
 
-        private static Color AverageColor(Sprite s)
+        internal static Color AverageColor(Sprite s)
         {
             if (s == null) return UIKit.Gold;
             try

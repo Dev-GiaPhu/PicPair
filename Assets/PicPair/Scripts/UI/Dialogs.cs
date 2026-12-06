@@ -364,23 +364,24 @@ namespace PicPair.UI
             }, null, 0.3f);
         }
 
-        public void SetupLose(bool canRevive, Action revive, Action retry, Action levels)
+        public void SetupLose(bool canRevive, Action revive, Action retry, Action levels,
+            string titleKey = "lose_title", string bodyKey = "lose_body", string reviveKey = "revive", string icon = "clock")
         {
             if (built) return;
             built = true;
-            Title("lose_title");
-            var clock = UIKit.Img(Body, Art.Icon("clock"), "Clock", false, UIKit.Coral);
+            Title(titleKey);
+            var clock = UIKit.Img(Body, Art.Icon(icon), "Clock", false, UIKit.Coral);
             clock.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0, -170), new Vector2(180, 180));
             Tween.Run(clock, "wiggle", 100f, Ease.Linear, p =>
             {
                 if (clock) clock.rectTransform.localEulerAngles = new Vector3(0, 0, Mathf.Sin(Time.unscaledTime * 10) * 8);
             });
-            var msg = UIKit.LocText(Body, canRevive ? "lose_body" : "retry", 46, UIKit.Ink);
+            var msg = UIKit.LocText(Body, canRevive ? bodyKey : "retry", 46, UIKit.Ink);
             msg.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0, -320), new Vector2(860, 110));
 
             if (canRevive)
             {
-                var rev = UIKit.Button(Body, "green", "revive", "clock", new Vector2(360, 140), () => { Close(); revive(); });
+                var rev = UIKit.Button(Body, "green", reviveKey, icon, new Vector2(360, 140), () => { Close(); revive(); });
                 ((RectTransform)rev.transform).Place(new Vector2(0.5f, 0), new Vector2(190, 80), new Vector2(360, 140));
                 rev.transform.Punch(0.08f, 0.6f);
             }
@@ -486,20 +487,45 @@ namespace PicPair.UI
     /// <summary>Best runs on this device (no account needed).</summary>
     public sealed class LeaderboardDialog : Dialog
     {
-        protected override Vector2 Size => new Vector2(1180, 900);
+        protected override Vector2 Size => new Vector2(1180, 960);
         private static readonly Color[] Medal = { new Color32(255, 200, 60, 255), new Color32(190, 200, 220, 255), new Color32(222, 140, 80, 255) };
+
+        public static GameMode LastMode = GameMode.Pair;
+        private RectTransform content;
+        private readonly PicButton[] tabs = new PicButton[2];
 
         protected override void Build()
         {
             Title("leaderboard");
             CloseButton();
-            var d = SaveSystem.Data;
+            // One tab per game mode.
+            for (int i = 0; i < 2; i++)
+            {
+                var mode = (GameMode)i;
+                var tab = UIKit.Button(Body, "white", i == 0 ? "mode_pair" : "mode_match3", null, new Vector2(330, 86), () => Show(mode), 36);
+                ((RectTransform)tab.transform).Place(new Vector2(0.5f, 1f), new Vector2(i == 0 ? -175 : 175, -40), new Vector2(330, 86));
+                tabs[i] = tab;
+            }
+            content = UIKit.Rect("Content", Body).Stretch(0, 0, 90, 0);
+            Show(LastMode);
+        }
+
+        private void Show(GameMode mode)
+        {
+            LastMode = mode;
+            for (int i = 0; i < 2; i++)
+            {
+                var img = tabs[i].Visual.GetComponent<Image>();
+                img.sprite = Art.Ui(i == (int)mode ? "button_yellow" : "button_white");
+            }
+            for (int i = content.childCount - 1; i >= 0; i--) Destroy(content.GetChild(i).gameObject);
+            var d = SaveSystem.Data.Of(mode);
 
             // Summary chips
             Chip(new Vector2(-260, -70), "lb_total_stars", d.TotalStars.ToString(), "star_full");
-            Chip(new Vector2(260, -70), "lb_best_level", Mathf.Max(0, d.unlocked - 1).ToString(), null);
+            Chip(new Vector2(260, -70), "lb_best_level", d.BestLevel.ToString(), null);
 
-            var list = UIKit.Rect("List", Body);
+            var list = UIKit.Rect("List", content);
             list.anchorMin = new Vector2(0, 0);
             list.anchorMax = new Vector2(1, 1);
             list.offsetMin = new Vector2(20, 60);
@@ -507,7 +533,7 @@ namespace PicPair.UI
             var col = Column(list, 10);
             col.childForceExpandHeight = false;
 
-            var recs = d.records;
+            var recs = SaveSystem.Data.RecordsOf(mode);
             if (recs.Count == 0)
             {
                 var empty = UIKit.LocText(list, "lb_empty", 44, UIKit.Ink);
@@ -516,13 +542,13 @@ namespace PicPair.UI
             }
             for (int i = 0; i < Mathf.Min(8, recs.Count); i++) Row(col.transform, i, recs[i]);
 
-            var note = UIKit.LocText(Body, "lb_note", 28, new Color(UIKit.Ink.r, UIKit.Ink.g, UIKit.Ink.b, 0.6f));
+            var note = UIKit.LocText(content, "lb_note", 28, new Color(UIKit.Ink.r, UIKit.Ink.g, UIKit.Ink.b, 0.6f));
             note.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0, 20), new Vector2(700, 40));
         }
 
         private void Chip(Vector2 pos, string labelKey, string value, string icon)
         {
-            var chip = UIKit.Img(Body, Art.Ui("pill_dark"), "Chip", true);
+            var chip = UIKit.Img(content, Art.Ui("pill_dark"), "Chip", true);
             chip.rectTransform.Place(new Vector2(0.5f, 1f), pos, new Vector2(460, 96));
             var label = UIKit.LocText(chip.transform, labelKey, 32, Color.white, Art.SoftMaterial, TextAlignmentOptions.Left);
             label.rectTransform.Stretch(icon != null ? 100 : 34, 130, 0, 4);
