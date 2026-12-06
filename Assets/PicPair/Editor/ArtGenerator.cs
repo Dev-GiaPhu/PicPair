@@ -37,6 +37,8 @@ namespace PicPair.EditorTools
             public Color Bg, Pat1, Pat2;
             public int Pattern;               // 0 candy, 1 leaves, 2 hearts, 3 neon, 4 doodles
             public bool Relief;               // soft 3D lighting (toy styles)
+            public float ShadowMul = 1f;      // softer drop shadows on light styles
+            public bool Blobs;                // full-screen pastel blob backdrop (ui/bg_soft)
             public string Dir => Id == "candy" ? Root : Root + "themes/" + Id + "/";
         }
 
@@ -54,7 +56,7 @@ namespace PicPair.EditorTools
                 Background();
             }
             Raster.Ink = Hex("2A2340");
-            S = Styles()[0];
+            S = Array.Find(Styles(), s => s.Id == "candy");
             SharedTiles();
             Icons();
             Fx();
@@ -86,6 +88,26 @@ namespace PicPair.EditorTools
 
         private static Style[] Styles() => new[]
         {
+            new Style
+            {
+                // Light, airy pastel look: soft lavender borders instead of dark ink, gentle shadows.
+                Id = "soft", Ink = Hex("DCD0F4"), Outline = 3f, TileOutline = 3f, Gloss = 0.35f, ShadowMul = 0.55f, Blobs = true,
+                TileTop = Hex("FFFFFF"), TileBottom = Hex("F5F0FD"), TileSide = Hex("D6C8F2"),
+                Buttons = new[]
+                {
+                    (Hex("34C79A"), Hex("1F9C77")), (Hex("6AA8F7"), Hex("4782D8")), (Hex("FFC54D"), Hex("E39B22")),
+                    (Hex("FF7C8E"), Hex("DA5169")), (Hex("8E6CF2"), Hex("6648CF")), (Hex("FF9E6A"), Hex("DD7546")),
+                    (Hex("FFFFFF"), Hex("DCD2F2")),
+                },
+                PanelTop = Hex("FFFFFF"), PanelBottom = Hex("FAF7FF"), PanelSide = Hex("E2D8F7"),
+                Panel2Top = Hex("A98FF6"), Panel2Bottom = Hex("8F72EC"), Panel2Side = Hex("6F55CF"),
+                PillDark = new Color(0.33f, 0.25f, 0.60f, 0.94f), BarBg = Hex("4A3C8A"),
+                CardTop = Hex("FFFFFF"), CardSide = Hex("E2D8F7"),
+                NodeTop = Hex("FFFFFF"), NodeBottom = Hex("F2EDFF"), NodeSide = Hex("D6C8F2"),
+                StarEmptyTop = Hex("DCD3F1"), StarEmptyBottom = Hex("C8BCE6"),
+                RibbonTop = Hex("9F80F7"), RibbonBottom = Hex("7D5DE2"), RibbonTail = Hex("6045C4"),
+                Bg = Hex("F7F3FD"), Pat1 = Hex("EEE7FB"), Pat2 = Hex("F1ECFC"), Pattern = 2,
+            },
             new Style
             {
                 Id = "candy",
@@ -209,7 +231,7 @@ namespace PicPair.EditorTools
         private static void ShadowOrHalo(Raster r, Sdf shape, float dy, float soft, float alpha)
         {
             if (S.Halo is Color h) r.Fill(Grow(shape, 4), WithA(h, 0.45f), soft + 4);
-            else r.Shadow(shape, dy, soft, alpha);
+            else r.Shadow(shape, dy, soft, alpha * S.ShadowMul);
         }
 
         // ================================================================ tiles
@@ -306,21 +328,36 @@ namespace PicPair.EditorTools
 
         private static void DrawIce()
         {
+            // A frosted block over the whole tile: icy blue body, thick frosty rim, frost crystals in the
+            // corners and a snowflake, so frozen cells read clearly even over busy pictures.
             var r = new Raster(TW, TH);
-            float cx = TW / 2f, cy = 112f;
-            var faceS = RoundRect(cx, cy, Face + 2, Face + 2, Rad);
-            r.Fill(faceS, new Color(0.62f, 0.86f, 1f, 0.42f));
-            r.Fill(Subtract(faceS, Grow(faceS, -10)), new Color(0.85f, 0.96f, 1f, 0.95f));
+            float cx = TW / 2f, cy = 112f + Depth / 2f;
+            var block = RoundRect(cx, cy, Face + 6, Face + Depth / 2 + 6, Rad + 4);
+            r.Fill(Grow(block, 4), new Color(0.35f, 0.62f, 0.95f, 0.55f), 3);
+            r.Fill(block, VGrad(new Color(0.80f, 0.93f, 1f, 0.62f), new Color(0.55f, 0.80f, 1f, 0.72f), cy - Face, cy + Face));
+            // frosty rim
+            r.Fill(Subtract(block, Grow(block, -13)), new Color(0.93f, 0.98f, 1f, 0.97f));
+            r.Fill(Subtract(Grow(block, -13), Grow(block, -17)), new Color(0.55f, 0.78f, 1f, 0.6f));
+            // frost crystals growing from two corners
+            var frost = Hex("FFFFFF", 0.9f);
+            foreach (var (fx, fy, s) in new[] { (cx - Face + 10, cy - Face + 6, 1f), (cx + Face - 10, cy + Face + 2, -1f) })
+            {
+                r.Fill(Capsule(fx, fy, fx + 46 * s, fy + 40 * s, 4f), frost);
+                r.Fill(Capsule(fx + 18 * s, fy + 16 * s, fx + 40 * s, fy + 6 * s, 3f), frost);
+                r.Fill(Capsule(fx + 18 * s, fy + 16 * s, fx + 12 * s, fy + 40 * s, 3f), frost);
+                r.Fill(Capsule(fx + 34 * s, fy + 30 * s, fx + 52 * s, fy + 24 * s, 2.5f), frost);
+            }
             // sheen bands
-            var band1 = Rotate(RoundRect(cx - 30, cy - 10, 12, 140, 12), cx, cy, 35);
-            var band2 = Rotate(RoundRect(cx + 4, cy - 10, 5, 140, 5), cx, cy, 35);
-            r.Fill(Intersect(band1, faceS), new Color(1, 1, 1, 0.55f));
-            r.Fill(Intersect(band2, faceS), new Color(1, 1, 1, 0.45f));
-            // cracks
-            var crack = Hex("FFFFFF", 0.85f);
-            r.Fill(Capsule(cx + 50, cy + 60, cx + 30, cy + 30, 2.5f), crack);
-            r.Fill(Capsule(cx + 30, cy + 30, cx + 46, cy + 10, 2.5f), crack);
-            r.Fill(Capsule(cx + 30, cy + 30, cx + 8, cy + 36, 2f), crack);
+            var band1 = Rotate(RoundRect(cx - 34, cy - 10, 13, 150, 13), cx, cy, 35);
+            var band2 = Rotate(RoundRect(cx + 2, cy - 10, 6, 150, 6), cx, cy, 35);
+            r.Fill(Intersect(band1, Grow(block, -13)), new Color(1, 1, 1, 0.55f));
+            r.Fill(Intersect(band2, Grow(block, -13)), new Color(1, 1, 1, 0.45f));
+            // snowflake badge in the top-right corner
+            float bx = cx + Face - 20, by = cy - Face + 6;
+            r.Fill(Circle(bx, by, 25), Hex("4FA3F5"));
+            r.Fill(Circle(bx, by, 21), Hex("FFFFFF"));
+            var flake = Snowflake();
+            r.Fill((x, y) => flake((x - bx) * 3.4f + 64, (y - by) * 3.4f + 64) / 3.4f, Hex("4FA3F5"));
             r.Save(Root + "tiles/tile_ice.png");
         }
 
@@ -408,7 +445,7 @@ namespace PicPair.EditorTools
             var face = RoundRect(80, 72, 70, 62, 34);
             var under = Offset(face, 0, 16);
             if (S.Halo != null) r.Fill(Grow(Union(face, under), 4), WithA(top, 0.5f), 9f);
-            else r.Shadow(Union(face, under), 8, 8, 0.3f);
+            else r.Shadow(Union(face, under), 8, 8, 0.3f * S.ShadowMul);
             r.Part(under, side, S.Outline);
             r.Fill(Grow(face, S.Outline), S.Ink);
             r.Fill(face, Grad(Lighten(top, 0.12f), top, 10, 134));
@@ -655,6 +692,19 @@ namespace PicPair.EditorTools
                     }
             }
             r.Save(S.Dir + "ui/bg_pattern.png");
+            if (S.Blobs) SoftBackdrop();
+        }
+
+        /// <summary>Full-screen pastel backdrop: big soft blobs in the corners (stretched to the screen).</summary>
+        private static void SoftBackdrop()
+        {
+            var r = new Raster(960, 540);
+            r.Fill((x, y) => -10, VGrad(Hex("FBF8FF"), Hex("F6F1FD"), 0, 540));
+            r.Fill(Ellipse(110, 40, 330, 250), Hex("E9DEFC"), 3);
+            r.Fill(Ellipse(990, 300, 300, 230), Hex("FCE6F0"), 3);
+            r.Fill(Ellipse(740, 600, 330, 190), Hex("DDF3EC"), 3);
+            r.Fill(Ellipse(40, 600, 300, 190), Hex("FDEDE0"), 3);
+            r.Save(S.Dir + "ui/bg_soft.png");
         }
 
         private static Sdf PatternShape(int kind, float px, float py, float rot, float size)

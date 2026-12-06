@@ -126,7 +126,9 @@ namespace PicPair.UI
             }
             if (!string.IsNullOrEmpty(labelKey))
             {
-                var label = LocText(content, labelKey, fontSize, Color.white, Art.TitleMaterial);
+                // White buttons get dark ink text; coloured buttons white text with an outline.
+                bool light = style == "white";
+                var label = LocText(content, labelKey, fontSize, light ? Ink : Color.white, light ? Art.PlainMaterial : Art.TitleMaterial);
                 label.textWrappingMode = TextWrappingModes.NoWrap;
                 label.enableAutoSizing = false;
                 var le = label.gameObject.AddComponent<LayoutElement>();

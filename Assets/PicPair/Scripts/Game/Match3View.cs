@@ -120,7 +120,8 @@ namespace PicPair.Game
             // Ice sits over the cell and its piece; thicker ice is more opaque.
             iv.transform.SetParent(fxLayer.parent, false);
             iv.transform.SetSiblingIndex(fxLayer.GetSiblingIndex());
-            iv.color = new Color(1, 1, 1, layers >= 2 ? 0.95f : 0.62f);
+            iv.color = layers >= 2 ? new Color(0.72f, 0.84f, 1f, 1f) : new Color(1, 1, 1, 0.92f);
+            iv.rectTransform.localScale = Vector3.one * (layers >= 2 ? 1.05f : 1f);
         }
 
         public Vector2 Centre(int r, int c) =>

@@ -310,14 +310,25 @@ namespace PicPair.UI
             var bg = UIKit.Img(CanvasRect, Art.Ui("white"), "BG", false, Art.Theme.Background);
             bg.preserveAspect = false;
             bg.rectTransform.Stretch();
-            var patRt = UIKit.Rect("Pattern", CanvasRect).Stretch();
-            bgPattern = patRt.gameObject.AddComponent<RawImage>();
-            var pat = Art.Ui("bg_pattern");
-            if (pat != null) bgPattern.texture = pat.texture;
-            bgPattern.raycastTarget = false;
-            var vig = UIKit.Img(CanvasRect, Art.Ui("vignette"), "Vignette", false, new Color(1, 1, 1, 0.9f));
-            vig.preserveAspect = false;
-            vig.rectTransform.Stretch();
+            if (Art.Theme.Light && Art.Ui("bg_soft") is Sprite soft)
+            {
+                // Light styles: pastel blobs, no pattern or vignette.
+                var blobs = UIKit.Img(CanvasRect, soft, "Blobs", false);
+                blobs.preserveAspect = false;
+                blobs.rectTransform.Stretch();
+                bgPattern = null;
+            }
+            else
+            {
+                var patRt = UIKit.Rect("Pattern", CanvasRect).Stretch();
+                bgPattern = patRt.gameObject.AddComponent<RawImage>();
+                var pat = Art.Ui("bg_pattern");
+                if (pat != null) bgPattern.texture = pat.texture;
+                bgPattern.raycastTarget = false;
+                var vig = UIKit.Img(CanvasRect, Art.Ui("vignette"), "Vignette", false, new Color(1, 1, 1, 0.9f));
+                vig.preserveAspect = false;
+                vig.rectTransform.Stretch();
+            }
 
             var safe = UIKit.Rect("Safe", CanvasRect).Stretch();
             safe.gameObject.AddComponent<SafeArea>();

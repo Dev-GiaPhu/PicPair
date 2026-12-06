@@ -36,7 +36,7 @@ namespace PicPair.Services
     [Serializable]
     public sealed class SaveData
     {
-        public int version = 2;
+        public int version = 3;
         public ModeProgress pair = new ModeProgress();
         public ModeProgress match3 = new ModeProgress();
         public bool sound = true;
@@ -45,7 +45,7 @@ namespace PicPair.Services
         public int language = -1;
         /// <summary>Id of the photo set used for tiles; "" = animals only; "?" = not decided yet (older saves).</summary>
         public string photoSet = "?";
-        public string theme = "candy";
+        public string theme = "soft";
         public List<RunRecord> records = new List<RunRecord>();
         public List<int> seenTips = new List<int>();
 
@@ -107,6 +107,12 @@ namespace PicPair.Services
                 if (!usePhotos) photoSet = "";
                 version = 2;
             }
+            if (version < 3)
+            {
+                // The light pastel style became the default look.
+                theme = "soft";
+                version = 3;
+            }
         }
     }
 
@@ -125,7 +131,7 @@ namespace PicPair.Services
                 else
                 {
                     Data = JsonUtility.FromJson<SaveData>(json) ?? new SaveData();
-                    if (!json.Contains("\"version\":2")) Data.version = Math.Min(Data.version, 1);
+                    if (!json.Contains("\"version\"")) Data.version = 1; // saves from before versioning
                 }
             }
             catch (Exception e)
