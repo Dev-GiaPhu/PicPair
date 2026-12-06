@@ -52,33 +52,59 @@ namespace PicPair.UI
 
             SaveSystem.Load();
             Loc.Init(SaveSystem.Data.language < 0 ? Loc.SystemDefault : (Lang)SaveSystem.Data.language);
+            Art.SetTheme(SaveSystem.Data.theme);
+
+            // Dev overrides (not saved): -picpair-lang vi|en, -picpair-theme <id>
+            var args = System.Environment.GetCommandLineArgs();
+            string Arg(string name) { int i = System.Array.IndexOf(args, name); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
+            if (Arg("-picpair-lang") is string lang) Loc.Init(lang == "vi" ? Lang.Vi : Lang.En);
+            if (Arg("-picpair-theme") is string theme) Art.SetTheme(theme);
 
             Photos = new PhotoStore();
             Photos.Load();
 
-            EnsureCamera();
             EnsureEventSystem();
-            BuildCanvas();
             AudioFx.Create(transform);
             AudioFx.RefreshMusic();
+            BuildUi();
 
+            if (Arg("-picpair-shots") is string shots) StartCoroutine(Screenshots(shots));
+        }
+
+        private GameObject canvasGo;
+
+        private void BuildUi()
+        {
+            EnsureCamera();
+            BuildCanvas();
             Menu = ScreenBase.Create<MenuScreen>(ScreensRoot);
             Levels = ScreenBase.Create<LevelMapScreen>(ScreensRoot);
             Game = ScreenBase.Create<GameScreen>(ScreensRoot);
             PhotosPage = ScreenBase.Create<PhotosScreen>(ScreensRoot);
+            current = null;
             Show(Menu, false);
-
-            var args = System.Environment.GetCommandLineArgs();
-            int shotIdx = System.Array.IndexOf(args, "-picpair-shots");
-            if (shotIdx >= 0 && shotIdx + 1 < args.Length) StartCoroutine(Screenshots(args[shotIdx + 1]));
         }
 
-        /// <summary>Dev aid: "-picpair-shots &lt;folder&gt;" walks through the screens and saves PNGs, then quits.</summary>
+        /// <summary>Switch the visual style: the whole UI is rebuilt with the new sprites.</summary>
+        public void ApplyTheme(string id)
+        {
+            SaveSystem.Data.theme = id;
+            SaveSystem.Save();
+            Art.SetTheme(id);
+            dialogs.Clear();
+            AudioFx.MusicDuck(false);
+            if (canvasGo != null) Destroy(canvasGo);
+            BuildUi();
+        }
+
+        /// <summary>Dev aid: "-picpair-shots &lt;folder&gt;" walks through the screens and saves PNGs, then quits.
+        /// "-picpair-quick" only captures the menu, a game board and a dialog.</summary>
         private System.Collections.IEnumerator Screenshots(string folder)
         {
             System.IO.Directory.CreateDirectory(folder);
-            var wait = new WaitForSecondsRealtime(1.6f);
+            var wait = new WaitForSecondsRealtime(1.4f);
             var args = System.Environment.GetCommandLineArgs();
+            bool quick = System.Array.IndexOf(args, "-picpair-quick") >= 0;
             int photoIdx = System.Array.IndexOf(args, "-picpair-photo");
             var added = new List<Photo>();
             if (photoIdx >= 0 && photoIdx + 1 < args.Length)
@@ -87,48 +113,88 @@ namespace PicPair.UI
                 if (tex != null && Photos.Add(tex, out _)) added.Add(Photos.Photos[Photos.Photos.Count - 1]);
                 if (tex != null) Destroy(tex);
             }
+            string P(string n) => System.IO.Path.Combine(folder, n + ".png");
+            int savedUnlocked = SaveSystem.Data.unlocked;
+            SaveSystem.Data.unlocked = Mathf.Max(savedUnlocked, 24);
             yield return wait;
-            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, "1_menu.png"));
+            ScreenCapture.CaptureScreenshot(P("01_menu"));
             yield return wait;
-            Show(Levels);
-            yield return wait;
-            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, "2_levels.png"));
-            yield return wait;
+            if (!quick)
+            {
+                Show(Levels);
+                yield return wait;
+                ScreenCapture.CaptureScreenshot(P("02_levels"));
+                yield return wait;
+            }
             SaveSystem.Data.seenTips.Add(1);
             OpenLevel(7);
             yield return new WaitForSecondsRealtime(2.5f);
-            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, "3_game.png"));
+            ScreenCapture.CaptureScreenshot(P("03_game"));
             yield return wait;
-            Game.DebugPlayOneMatch();
-            yield return new WaitForSecondsRealtime(0.12f);
-            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, "4_match.png"));
-            yield return wait;
-            Game.DebugHint();
-            Game.DebugSelectAny();
-            yield return new WaitForSecondsRealtime(0.5f);
-            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, "5_hint.png"));
-            yield return wait;
-            OpenLevel(23);
-            yield return new WaitForSecondsRealtime(2.5f);
-            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, "6_level23.png"));
-            yield return wait;
-            CloseAllDialogs();
-            yield return new WaitForSecondsRealtime(0.5f);
+            if (!quick)
+            {
+                Game.DebugPlayOneMatch();
+                yield return new WaitForSecondsRealtime(0.12f);
+                ScreenCapture.CaptureScreenshot(P("04_match"));
+                yield return wait;
+                Game.DebugHint();
+                Game.DebugSelectAny();
+                yield return new WaitForSecondsRealtime(0.5f);
+                ScreenCapture.CaptureScreenshot(P("05_hint"));
+                yield return wait;
+                Game.DebugPause();
+                yield return wait;
+                ScreenCapture.CaptureScreenshot(P("06_pause"));
+                yield return wait;
+                CloseAllDialogs();
+                yield return new WaitForSecondsRealtime(0.5f);
+                OpenLevel(23);
+                yield return new WaitForSecondsRealtime(2.5f);
+                ScreenCapture.CaptureScreenshot(P("07_phase"));
+                yield return wait;
+                CloseAllDialogs();
+                yield return new WaitForSecondsRealtime(0.5f);
+                ScreenCapture.CaptureScreenshot(P("08_level23"));
+                yield return wait;
+            }
             Dialog.Create<SettingsDialog>();
             yield return wait;
-            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, "7_settings.png"));
+            ScreenCapture.CaptureScreenshot(P("09_settings"));
             yield return wait;
             CloseAllDialogs();
             yield return new WaitForSecondsRealtime(0.5f);
+            if (!quick)
+            {
+                Dialog.Create<ThemeDialog>();
+                yield return wait;
+                ScreenCapture.CaptureScreenshot(P("10_themes"));
+                yield return wait;
+                CloseAllDialogs();
+                yield return new WaitForSecondsRealtime(0.5f);
+                Game.DebugLose();
+                yield return new WaitForSecondsRealtime(2.5f);
+                ScreenCapture.CaptureScreenshot(P("11_lose"));
+                yield return wait;
+                CloseAllDialogs();
+                OpenLevel(7);
+                yield return new WaitForSecondsRealtime(2.5f);
+            }
             Game.DebugWin();
             yield return new WaitForSecondsRealtime(2.5f);
-            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, "8_win.png"));
+            ScreenCapture.CaptureScreenshot(P("12_win"));
             yield return wait;
             CloseAllDialogs();
-            Show(PhotosPage);
-            yield return wait;
-            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, "9_photos.png"));
-            yield return wait;
+            if (!quick)
+            {
+                Show(PhotosPage);
+                yield return wait;
+                ScreenCapture.CaptureScreenshot(P("13_photos"));
+                yield return wait;
+                App.I.Confirm(Loc.T("reset_confirm"), null);
+                yield return wait;
+                ScreenCapture.CaptureScreenshot(P("14_confirm"));
+                yield return wait;
+            }
             foreach (var p in added) Photos.Delete(p);
             SaveSystem.ResetProgress();
             SaveSystem.Data.seenTips.Clear();
@@ -147,7 +213,7 @@ namespace PicPair.UI
                 DontDestroyOnLoad(go);
             }
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color32(47, 87, 184, 255);
+            cam.backgroundColor = Art.Theme.Background;
         }
 
         private static void EnsureEventSystem()
@@ -163,6 +229,7 @@ namespace PicPair.UI
         private void BuildCanvas()
         {
             var go = new GameObject("Canvas", typeof(RectTransform));
+            canvasGo = go;
             go.transform.SetParent(transform, false);
             go.layer = 5;
             var canvas = go.AddComponent<Canvas>();
@@ -177,7 +244,7 @@ namespace PicPair.UI
             CanvasRect = (RectTransform)go.transform;
 
             // Background: solid + scrolling pattern + vignette.
-            var bg = UIKit.Img(CanvasRect, Art.Ui("white"), "BG", false, new Color32(47, 87, 184, 255));
+            var bg = UIKit.Img(CanvasRect, Art.Ui("white"), "BG", false, Art.Theme.Background);
             bg.preserveAspect = false;
             bg.rectTransform.Stretch();
             var patRt = UIKit.Rect("Pattern", CanvasRect).Stretch();
@@ -258,6 +325,7 @@ namespace PicPair.UI
             var t = UIKit.Text(root, text, 40, color ?? Color.white, Art.SoftMaterial);
             t.rectTransform.Stretch(30, 30, 0, 6);
             t.textWrappingMode = TextWrappingModes.NoWrap;
+            t.enableAutoSizing = false;
             root.sizeDelta = new Vector2(Mathf.Max(420, t.preferredWidth + 90), 100);
             root.MoveTo(new Vector2(0, -90), 0.35f, Ease.OutBack);
             var cg = root.gameObject.AddComponent<CanvasGroup>();

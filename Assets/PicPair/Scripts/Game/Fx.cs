@@ -127,6 +127,7 @@ namespace PicPair.Game
             var fx = I;
             var t = UIKit.Text(fx.layer, text, size, color, Art.TitleMaterial);
             t.textWrappingMode = TextWrappingModes.NoWrap;
+            t.enableAutoSizing = false;
             var rt = t.rectTransform;
             rt.sizeDelta = new Vector2(600, 100);
             rt.anchoredPosition = fx.ToLocal(at, offset);

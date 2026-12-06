@@ -17,7 +17,8 @@ namespace PicPair.EditorTools
         public readonly int H;
         private readonly Color[] px;
 
-        public static readonly Color Ink = Hex("2A2340");
+        /// <summary>Outline colour used by Part(); styles change it while baking.</summary>
+        public static Color Ink = Hex("2A2340");
 
         public Raster(int w, int h)
         {

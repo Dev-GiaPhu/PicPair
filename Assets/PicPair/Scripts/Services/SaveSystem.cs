@@ -16,6 +16,7 @@ namespace PicPair.Services
         public bool haptics = true;
         public int language = -1;
         public bool usePhotos = true;
+        public string theme = "candy";
         public List<int> seenTips = new List<int>();
 
         public int StarsOf(int level) => level - 1 < stars.Count && level >= 1 ? stars[level - 1] : 0;

@@ -53,7 +53,11 @@ namespace PicPair.Game
             levelText.textWrappingMode = TextWrappingModes.NoWrap;
 
             // Timer
-            timerRoot = UIKit.Rect("Timer", top).Place(new Vector2(0.5f, 0.5f), new Vector2(40, 0), new Vector2(760, 70));
+            timerRoot = UIKit.Rect("Timer", top);
+            timerRoot.anchorMin = new Vector2(0, 0.5f);
+            timerRoot.anchorMax = new Vector2(1, 0.5f);
+            timerRoot.offsetMin = new Vector2(550, -35);
+            timerRoot.offsetMax = new Vector2(-380, 35);
             var tbg = UIKit.Img(timerRoot, Art.Ui("bar_bg"), "BG", true);
             tbg.rectTransform.Stretch(0, 0, -6, -6);
             timerFill = UIKit.Img(timerRoot, Art.Ui("bar_fill"), "Fill", true, UIKit.Mint);
@@ -62,9 +66,9 @@ namespace PicPair.Game
             timerFillRt.anchorMax = new Vector2(0, 0.5f);
             timerFillRt.pivot = new Vector2(0, 0.5f);
             timerFillRt.anchoredPosition = new Vector2(12, 0);
-            timerMaxWidth = 760 - 24;
+            timerMaxWidth = 736;
             timerFillRt.sizeDelta = new Vector2(timerMaxWidth, 46);
-            var clockBg = UIKit.Img(timerRoot, Art.Ui("circle"), "ClockBg", false, new Color32(30, 42, 85, 255));
+            var clockBg = UIKit.Img(timerRoot, Art.Ui("circle"), "ClockBg", false, Art.Theme.Hud);
             clockBg.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(-30, 0), new Vector2(110, 110));
             timerIcon = UIKit.Img(clockBg.transform, Art.Icon("clock"), "Clock");
             timerIcon.rectTransform.Stretch(18, 18, 16, 20);
@@ -472,6 +476,7 @@ namespace PicPair.Game
             }
 
             float frac = Mathf.Clamp01(timeLeft / Mathf.Max(1, timeTotal));
+            timerMaxWidth = timerRoot.rect.width - 24;
             timerFillRt.sizeDelta = new Vector2(Mathf.Max(46, timerMaxWidth * frac), 46);
             Color c = freezeLeft > 0 ? UIKit.Sky : frac > 0.5f ? UIKit.Mint : frac > 0.25f ? UIKit.Gold : UIKit.Coral;
             timerFill.color = Color.Lerp(timerFill.color, c, dt * 6f);
@@ -485,6 +490,8 @@ namespace PicPair.Game
         public void DebugHint() => board.ShowHint();
         public void DebugSelectAny() => board.DebugSelectAny();
         public void DebugWin() { if (board.Model != null) OnCleared(); }
+        public void DebugLose() { timeLeft = 0; OnTimeUp(); }
+        public void DebugPause() => OpenPause();
 
         // ------------------------------------------------------------ pause & navigation
 
@@ -525,15 +532,15 @@ namespace PicPair.Game
             var card = b.gameObject.AddComponent<PowerCard>();
             card.button = b;
             var circle = UIKit.Img(b.Visual, Art.Ui("circle"), "Circle", false, color);
-            circle.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 22), new Vector2(104, 104));
+            circle.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 28), new Vector2(100, 100));
             var ic = UIKit.Img(circle.transform, Art.Icon(icon), "Icon");
             ic.rectTransform.Stretch(14, 14, 12, 16);
-            var label = UIKit.LocText(b.Visual, labelKey, 30, UIKit.Ink);
-            label.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 46), new Vector2(160, 40));
+            var label = UIKit.LocText(b.Visual, labelKey, 28, UIKit.Ink);
+            label.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 52), new Vector2(124, 40));
             label.textWrappingMode = TextWrappingModes.NoWrap;
             label.enableAutoSizing = true;
             label.fontSizeMin = 18;
-            label.fontSizeMax = 30;
+            label.fontSizeMax = 28;
             card.badge = UIKit.Img(b.Visual, Art.Ui("circle"), "Badge", false, UIKit.Coral);
             card.badge.rectTransform.Place(new Vector2(1, 1), new Vector2(-14, -10), new Vector2(64, 64));
             card.count = UIKit.Text(card.badge.transform, "0", 40, Color.white, Art.SoftMaterial);

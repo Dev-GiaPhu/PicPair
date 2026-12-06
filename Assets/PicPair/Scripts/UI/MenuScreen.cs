@@ -43,6 +43,7 @@ namespace PicPair.UI
             {
                 var t = UIKit.Text(title, word[i].ToString(), 200, cols[i % cols.Length], Art.TitleMaterial);
                 t.textWrappingMode = TextWrappingModes.NoWrap;
+                t.enableAutoSizing = false;
                 widths[i] = t.GetPreferredValues(word[i].ToString()).x + 6f;
                 total += widths[i];
                 made.Add(t);
@@ -80,13 +81,18 @@ namespace PicPair.UI
 
             // Progress pill
             var pill = UIKit.Img(Root, Art.Ui("pill_dark"), "Progress", true).rectTransform;
-            pill.Place(new Vector2(0, 1), new Vector2(40, -40), new Vector2(560, 100), new Vector2(0, 1));
+            pill.Place(new Vector2(0, 1), new Vector2(40, -40), new Vector2(500, 100), new Vector2(0, 1));
             var star = UIKit.Img(pill, Art.Ui("star_full"), "Star");
             star.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(10, 4), new Vector2(100, 100));
-            starsText = UIKit.Text(pill, "", 42, Color.white, Art.SoftMaterial, TextAlignmentOptions.Left);
-            starsText.rectTransform.Stretch(120, 20, 0, 6);
+            starsText = UIKit.Text(pill, "", 44, Color.white, Art.SoftMaterial, TextAlignmentOptions.Left);
+            starsText.rectTransform.Stretch(116, 300, 0, 6);
             starsText.textWrappingMode = TextWrappingModes.NoWrap;
-            levelText = starsText;
+            var sep = UIKit.Img(pill, Art.Ui("white"), "Sep", false, new Color(1, 1, 1, 0.25f));
+            sep.preserveAspect = false;
+            sep.rectTransform.Place(new Vector2(1, 0.5f), new Vector2(-290, 0), new Vector2(4, 56));
+            levelText = UIKit.Text(pill, "", 44, UIKit.Gold, Art.SoftMaterial);
+            levelText.rectTransform.Stretch(220, 20, 0, 6);
+            levelText.textWrappingMode = TextWrappingModes.NoWrap;
             Loc.Changed += RefreshProgress;
         }
 
@@ -96,7 +102,8 @@ namespace PicPair.UI
         {
             if (starsText == null) return;
             var d = SaveSystem.Data;
-            starsText.text = d.TotalStars + "   <color=#FFD84D>" + Loc.T("level_n", Mathf.Max(1, d.unlocked)) + "</color>";
+            starsText.text = d.TotalStars.ToString();
+            levelText.text = Loc.T("level_n", Mathf.Max(1, d.unlocked));
         }
 
         protected override void OnShown()

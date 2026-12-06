@@ -136,7 +136,7 @@ namespace PicPair.UI
 
     public sealed class SettingsDialog : Dialog
     {
-        protected override Vector2 Size => new Vector2(980, 820);
+        protected override Vector2 Size => new Vector2(980, 870);
 
         protected override void Build()
         {
@@ -169,16 +169,18 @@ namespace PicPair.UI
             vi.OnClick = () => SetLang(Lang.Vi);
 
             var resetRow = Row(col.transform, 130);
-            var reset = UIKit.Button(resetRow, "orange", "reset_progress", "retry", new Vector2(520, 116), () =>
+            var style = UIKit.Button(resetRow, "purple", "theme", "palette", new Vector2(390, 116), () => Create<ThemeDialog>(), 40);
+            ((RectTransform)style.transform).Place(new Vector2(0.5f, 0.5f), new Vector2(-205, 0), new Vector2(390, 116));
+            var reset = UIKit.Button(resetRow, "orange", "reset_progress", "retry", new Vector2(390, 116), () =>
                 App.I.Confirm(Loc.T("reset_confirm"), () =>
                 {
                     SaveSystem.ResetProgress();
                     App.I.Toast("OK");
                 }), 40);
-            ((RectTransform)reset.transform).Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(520, 116));
+            ((RectTransform)reset.transform).Place(new Vector2(0.5f, 0.5f), new Vector2(205, 0), new Vector2(390, 116));
 
             var ver = UIKit.Text(Panel, "PicPair v" + Application.version, 26, new Color(0.5f, 0.45f, 0.6f));
-            ver.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 78), new Vector2(400, 40));
+            ver.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 50), new Vector2(400, 36));
         }
 
         private static void AddLabel(PicButton b, string text)
@@ -378,6 +380,91 @@ namespace PicPair.UI
                 canRevive ? new Vector2(130, 136) : new Vector2(360, 140));
             var lvB = UIKit.IconButton(Body, "blue", "home", 130, () => { Close(); levels(); });
             ((RectTransform)lvB.transform).Place(new Vector2(0.5f, 0), canRevive ? new Vector2(-250, 80) : new Vector2(-170, 80), new Vector2(130, 136));
+        }
+    }
+}
+
+namespace PicPair.UI
+{
+    /// <summary>Pick a visual style. Each card previews the style's tile, buttons and background.</summary>
+    public sealed class ThemeDialog : Dialog
+    {
+        protected override Vector2 Size => new Vector2(1640, 780);
+
+        protected override void Build()
+        {
+            Title("theme_title");
+            CloseButton();
+            var themes = Art.Themes;
+            float cardW = 290, gap = 20;
+            float x0 = -(themes.Length - 1) * (cardW + gap) / 2f;
+            for (int i = 0; i < themes.Length; i++)
+                Card(themes[i], new Vector2(x0 + i * (cardW + gap), -30), new Vector2(cardW, 540), i);
+        }
+
+        private void Card(ThemeInfo t, Vector2 pos, Vector2 size, int index)
+        {
+            bool current = t == Art.Theme;
+            var b = UIKit.Button(Body, "white", null, null, size, null);
+            var rt = (RectTransform)b.transform;
+            rt.Place(new Vector2(0.5f, 0.5f), pos, size);
+            b.OnClick = () =>
+            {
+                if (current) { Close(); return; }
+                App.I.ApplyTheme(t.Id);
+                App.I.Toast(Loc.T("theme_applied"));
+            };
+
+            // Background swatch with the theme's own pattern.
+            var sw = UIKit.Img(b.Visual, Art.Ui("white"), "Swatch", false, t.Background);
+            sw.preserveAspect = false;
+            sw.rectTransform.Stretch(20, 20, 18, 176);
+            var pat = Art.OfTheme(t, "ui/bg_pattern");
+            if (pat != null)
+            {
+                var raw = UIKit.Rect("Pattern", sw.transform).Stretch().gameObject.AddComponent<RawImage>();
+                raw.texture = pat.texture;
+                raw.uvRect = new Rect(0, 0, 0.5f, 0.66f);
+                raw.raycastTarget = false;
+            }
+
+            // Two tiles with creatures.
+            var cre = Art.Creatures;
+            for (int k = 0; k < 2; k++)
+            {
+                var tile = UIKit.Img(sw.transform, Art.OfTheme(t, "tiles/tile_base"), "Tile" + k);
+                tile.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(-58 + k * 116, -26), new Vector2(116, 132), new Vector2(0.5f, 1f));
+                if (cre.Count > 0)
+                {
+                    var ic = UIKit.Img(tile.transform, cre[(index * 5 + k * 11 + 2) % cre.Count], "Icon");
+                    ic.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 8), new Vector2(104, 104));
+                }
+            }
+            // Mini buttons.
+            string[] styles = { "green", "blue", "yellow" };
+            for (int k = 0; k < styles.Length; k++)
+            {
+                var mb = UIKit.Img(sw.transform, Art.OfTheme(t, "ui/button_" + styles[k]), "Btn" + k, true);
+                mb.pixelsPerUnitMultiplier = 2f;
+                mb.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(-78 + k * 78, 22), new Vector2(70, 72), new Vector2(0.5f, 0f));
+            }
+            var panel = UIKit.Img(sw.transform, Art.OfTheme(t, "ui/panel"), "Panel", true);
+            panel.pixelsPerUnitMultiplier = 2.4f;
+            panel.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0, 108), new Vector2(210, 64), new Vector2(0.5f, 0f));
+
+            var name = UIKit.Text(b.Visual, t.Name, 40, UIKit.Ink);
+            name.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0, 128), new Vector2(size.x - 40, 54));
+            name.textWrappingMode = TextWrappingModes.NoWrap;
+            if (current)
+            {
+                var tag = UIKit.Img(b.Visual, Art.Ui("pill_dark"), "Current", true, new Color(0.2f, 0.65f, 0.3f, 1f));
+                tag.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0, 72), new Vector2(190, 50));
+                var tt = UIKit.LocText(tag.transform, "current", 30, Color.white, Art.SoftMaterial);
+                tt.rectTransform.Stretch(10, 10, 0, 4);
+                rt.Punch(0.05f, 0.4f);
+            }
+            rt.localScale = Vector3.zero;
+            rt.ScaleTo(1f, 0.35f, Ease.OutBack, null, 0.1f + index * 0.06f);
         }
     }
 }

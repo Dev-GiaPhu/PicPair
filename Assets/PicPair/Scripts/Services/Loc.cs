@@ -114,6 +114,10 @@ namespace PicPair.Services
             ["perfect"] = ("Perfect!", "Hoàn hảo!"),
             ["great"] = ("Great!", "Tuyệt vời!"),
             ["nice"] = ("Nice!", "Tốt lắm!"),
+            ["theme"] = ("Style", "Giao diện"),
+            ["theme_title"] = ("Choose a style", "Chọn giao diện"),
+            ["theme_applied"] = ("Style changed!", "Đã đổi giao diện!"),
+            ["current"] = ("In use", "Đang dùng"),
         };
     }
 }
