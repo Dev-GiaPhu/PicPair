@@ -13,7 +13,8 @@ namespace PicPair.UI
     {
         private GameMode mode;
         private TextMeshProUGUI progress;
-        private RectTransform art;
+        private RectTransform art, disc, titleRt, descRt, rootRt;
+        private float lastW = -1;
 
         public static ModeCard Create(RectTransform parent, GameMode mode, Vector2 pos)
         {
@@ -34,8 +35,9 @@ namespace PicPair.UI
             card.mode = mode;
 
             // Illustration: a soft circle with a few tiles, tucked into the right side.
-            var disc = UIKit.Img(visual, Art.Ui("circle"), "Disc", false, circle);
-            disc.rectTransform.Place(new Vector2(1, 0.5f), new Vector2(-215, 6), new Vector2(200, 200));
+            var discImg = UIKit.Img(visual, Art.Ui("circle"), "Disc", false, circle);
+            card.disc = discImg.rectTransform;
+            discImg.rectTransform.Place(new Vector2(1, 0.5f), new Vector2(-215, 6), new Vector2(200, 200));
             card.art = UIKit.Rect("Art", visual).Place(new Vector2(1, 0.5f), new Vector2(-215, 0), new Vector2(300, 220));
             card.BuildArt(m3);
 
@@ -58,12 +60,14 @@ namespace PicPair.UI
             title.textWrappingMode = TextWrappingModes.NoWrap;
             title.overflowMode = TextOverflowModes.Ellipsis;
             title.rectTransform.Place(new Vector2(0, 1), new Vector2(32, -60), new Vector2(380, 72), new Vector2(0, 1));
+            card.titleRt = title.rectTransform;
 
             var desc = UIKit.LocText(visual, m3 ? "mode_match3_desc" : "mode_pair_desc", 22, new Color32(95, 85, 133, 255), null, TextAlignmentOptions.Left);
             desc.overflowMode = TextOverflowModes.Ellipsis;
             desc.fontSizeMin = 18;
             desc.lineSpacing = -8;
             desc.rectTransform.Place(new Vector2(0, 1), new Vector2(34, -128), new Vector2(370, 54), new Vector2(0, 1));
+            card.descRt = desc.rectTransform;
 
             var play = UIKit.Rect("PlayNow", visual).Place(new Vector2(0, 0), new Vector2(34, 32), new Vector2(240, 42), new Vector2(0, 0));
             var tri = UIKit.Img(play, Art.Icon("play"), "Icon", false, accent);
@@ -79,6 +83,7 @@ namespace PicPair.UI
             var btn = root.gameObject.AddComponent<PicButton>();
             btn.Visual = visual;
             btn.OnClick = () => SetPickerDialog.Open(mode);
+            card.rootRt = root;
             card.Refresh();
             return card;
         }
@@ -129,6 +134,24 @@ namespace PicPair.UI
             var d = b - a;
             l.rectTransform.Place(new Vector2(0.5f, 0.5f), (a + b) / 2f, new Vector2(Mathf.Abs(d.x) + 6, Mathf.Abs(d.y) + 6));
             l.transform.SetAsFirstSibling();
+        }
+
+        /// <summary>Cards stretch with the screen width: on narrow screens the picture shrinks and the text box
+        /// gets the space left of it, so text never runs under the picture.</summary>
+        private void Update()
+        {
+            if (rootRt == null) return;
+            float w = rootRt.rect.width;
+            if (Mathf.Approximately(w, lastW) || w < 10) return;
+            lastW = w;
+            float s = Mathf.Clamp((w - 420f) / 350f, 0.7f, 1f);
+            float x = -60f - 155f * s;
+            art.localScale = disc.localScale = Vector3.one * s;
+            art.anchoredPosition = new Vector2(x, art.anchoredPosition.y);
+            disc.anchoredPosition = new Vector2(x, disc.anchoredPosition.y);
+            float textW = w - 40f + x - 160f * s;
+            titleRt.sizeDelta = new Vector2(Mathf.Max(200f, textW), titleRt.sizeDelta.y);
+            descRt.sizeDelta = new Vector2(Mathf.Max(200f, textW), descRt.sizeDelta.y);
         }
 
         public void Refresh()

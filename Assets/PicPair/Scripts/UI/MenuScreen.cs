@@ -38,33 +38,71 @@ namespace PicPair.UI
             section.enableAutoSizing = false;
             section.textWrappingMode = TextWrappingModes.NoWrap;
             section.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(Margin, -172), new Vector2(520, 40), new Vector2(0, 0.5f));
+            Left(section.rectTransform, 0);
+            sectionText = section;
             var line = UIKit.Img(Root, Art.Ui("white"), "Hairline", false, new Color(Muted.r, Muted.g, Muted.b, 0.22f));
             line.preserveAspect = false;
             line.rectTransform.anchorMin = new Vector2(0, 0.5f);
             line.rectTransform.anchorMax = new Vector2(1, 0.5f);
-            line.rectTransform.offsetMin = new Vector2(Margin + section.preferredWidth + 24, -174);
-            line.rectTransform.offsetMax = new Vector2(-Margin, -172);
+            hairline = line.rectTransform;
 
             match3Card = ModeCard.Create(Root, GameMode.Match3, new Vector2(-400, -330));
             pairCard = ModeCard.Create(Root, GameMode.Pair, new Vector2(400, -330));
-            // Cards fill the width between the margins on any screen shape.
-            Span((RectTransform)match3Card.transform, true);
-            Span((RectTransform)pairCard.transform, false);
+            Layout();
             Loc.Changed += RefreshProgress;
         }
 
-        private static void Span(RectTransform rt, bool left)
+        // ------------------------------------------------------------ responsive layout
+        // The canvas keeps a fixed height (1080), so only the width changes between screens: wide phones
+        // (19.5:9 and up), PCs (16:9) and tablets (4:3). Margins shrink on narrow screens and the hero scene
+        // scales down so it never runs into the logo; the mode cards always fill the width between the margins.
+
+        private readonly List<(RectTransform rt, float dx)> leftItems = new List<(RectTransform, float)>();
+        private readonly List<(RectTransform rt, float dx)> rightItems = new List<(RectTransform, float)>();
+        private RectTransform hairline, subRt;
+        private TextMeshProUGUI sectionText;
+        private Vector2 lastSize;
+
+        private void Left(RectTransform rt, float dx) => leftItems.Add((rt, dx));
+        private void Right(RectTransform rt, float dx) => rightItems.Add((rt, dx));
+
+        private void Layout()
+        {
+            var size = Root.rect.size;
+            lastSize = size;
+            float w = size.x > 10 ? size.x : 1920f, h = size.y > 10 ? size.y : 1080f;
+            float aspect = w / h;
+            float m = aspect >= 1.74f ? Margin : aspect >= 1.5f ? 120f : 80f;
+            foreach (var (rt, dx) in leftItems) rt.anchoredPosition = new Vector2(m + dx, rt.anchoredPosition.y);
+            foreach (var (rt, dx) in rightItems) rt.anchoredPosition = new Vector2(-m + dx, rt.anchoredPosition.y);
+
+            // Hero: whatever room is left right of the logo column.
+            float room = w - 2 * m - 780f;
+            float s = Mathf.Clamp(room / 800f, 0.55f, 1f);
+            hero.localScale = Vector3.one * s;
+            hero.anchoredPosition = new Vector2(-m - 400f * s, hero.anchoredPosition.y);
+            subRt.sizeDelta = new Vector2(Mathf.Min(760f, w - 2 * m - 800f * s - 10f), subRt.sizeDelta.y);
+
+            hairline.offsetMin = new Vector2(m + sectionText.preferredWidth + 24, -174);
+            hairline.offsetMax = new Vector2(-m, -172);
+            Span((RectTransform)match3Card.transform, true, m);
+            Span((RectTransform)pairCard.transform, false, m);
+        }
+
+        private static void Span(RectTransform rt, bool left, float m)
         {
             rt.anchorMin = new Vector2(left ? 0f : 0.5f, 0.5f);
             rt.anchorMax = new Vector2(left ? 0.5f : 1f, 0.5f);
-            rt.offsetMin = new Vector2(left ? Margin : 16f, -330 - 125);
-            rt.offsetMax = new Vector2(left ? -16f : -Margin, -330 + 125);
+            rt.offsetMin = new Vector2(left ? m : 16f, -330 - 125);
+            rt.offsetMax = new Vector2(left ? -16f : -m, -330 + 125);
         }
+
 
         private void BuildTopBar()
         {
             // Small logo mark + total stars on the left
             var mark = UIKit.Rect("Mark", Root).Place(new Vector2(0, 1), new Vector2(Margin, -84), new Vector2(64, 64), new Vector2(0, 0.5f));
+            Left(mark, 0);
             var m1 = UIKit.Img(mark, Art.Ui("card_white"), "A", true, new Color32(160, 132, 238, 255));
             m1.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(-8, 6), new Vector2(40, 40));
             m1.rectTransform.localEulerAngles = new Vector3(0, 0, 12);
@@ -76,6 +114,7 @@ namespace PicPair.UI
             pillImg.pixelsPerUnitMultiplier = 1.8f;
             var pill = pillImg.rectTransform;
             pill.Place(new Vector2(0, 1), new Vector2(Margin + 90, -84), new Vector2(190, 86), new Vector2(0, 0.5f));
+            Left(pill, 90);
             var star = UIKit.Img(pill, Art.Ui("star_full"), "Star");
             star.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(16, 4), new Vector2(56, 56), new Vector2(0, 0.5f));
             starsText = UIKit.Text(pill, "", 38, UIKit.Ink, null, TextAlignmentOptions.Right);
@@ -86,17 +125,21 @@ namespace PicPair.UI
             float x = -Margin;
             var settings = UIKit.Button(Root, "white", "settings", "gear", new Vector2(250, 96), () => Dialog.Create<SettingsDialog>(), 34);
             ((RectTransform)settings.transform).Place(new Vector2(1, 1), new Vector2(x, -84), new Vector2(250, 96), new Vector2(1, 0.5f));
+            Right((RectTransform)settings.transform, 0);
             x -= 266;
             var photos = UIKit.Button(Root, "white", "my_photos", "photo", new Vector2(300, 96), () => App.I.Show(App.I.PhotosPage), 34);
             ((RectTransform)photos.transform).Place(new Vector2(1, 1), new Vector2(x, -84), new Vector2(300, 96), new Vector2(1, 0.5f));
+            Right((RectTransform)photos.transform, -266);
             x -= 316;
             var board = UIKit.IconButton(Root, "white", "trophy", 96, () => Dialog.Create<LeaderboardDialog>());
             ((RectTransform)board.transform).Place(new Vector2(1, 1), new Vector2(x, -84), new Vector2(96, 100), new Vector2(1, 0.5f));
+            Right((RectTransform)board.transform, -582);
         }
 
         private void BuildLogo()
         {
             var kicker = UIKit.Rect("Kicker", Root).Place(new Vector2(0, 0.5f), new Vector2(Margin, 250), new Vector2(600, 40), new Vector2(0, 0.5f));
+            Left(kicker, 0);
             var dot = UIKit.Img(kicker, Art.Ui("circle"), "Dot", false, Violet);
             dot.rectTransform.Place(new Vector2(0, 0.5f), Vector2.zero, new Vector2(14, 14), new Vector2(0, 0.5f));
             var k = UIKit.LocText(kicker, "menu_kicker", 26, Muted, null, TextAlignmentOptions.Left);
@@ -107,6 +150,7 @@ namespace PicPair.UI
 
             // "Pic" violet + "Pair" teal, chunky letters with a solid darker extrusion.
             logo = UIKit.Rect("Logo", Root).Place(new Vector2(0, 0.5f), new Vector2(Margin - 6, 130), new Vector2(760, 230), new Vector2(0, 0.5f));
+            Left(logo, -6);
             float picW = LogoWord("Pic", Violet, VioletDark, 0);
             LogoWord("Pair", Teal, TealDark, picW - 2);
 
@@ -114,6 +158,8 @@ namespace PicPair.UI
             sub.textWrappingMode = TextWrappingModes.NoWrap;
             sub.overflowMode = TextOverflowModes.Ellipsis;
             sub.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(Margin, -10), new Vector2(760, 56), new Vector2(0, 0.5f));
+            Left(sub.rectTransform, 0);
+            subRt = sub.rectTransform;
         }
 
         /// <summary>One logo word: a darker copy a few pixels lower gives the chunky extruded look.</summary>
@@ -203,6 +249,7 @@ namespace PicPair.UI
 
         private void Update()
         {
+            if (Root.rect.size != lastSize) Layout();
             float t = Time.unscaledTime;
             foreach (var (rt, phase, amp) in floaters)
             {
