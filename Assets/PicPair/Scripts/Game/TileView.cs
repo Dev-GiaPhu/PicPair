@@ -98,6 +98,7 @@ namespace PicPair.Game
             if (on)
             {
                 glow.color = new Color(1f, 0.85f, 0.25f, 1f);
+                Tween.Kill(Visual, "rot");
                 Visual.ScaleTo(1.1f, 0.25f, Ease.OutBack);
                 Visual.MoveTo(new Vector2(0, 10 * scale * 4), 0.2f, Ease.OutBack);
             }
@@ -106,6 +107,8 @@ namespace PicPair.Game
                 if (!hinted) glow.color = new Color(1, 1, 1, 0);
                 Visual.ScaleTo(hovered ? 1.05f : 1f, 0.2f, Ease.OutBack);
                 Visual.MoveTo(Vector2.zero, 0.2f, Ease.OutCubic);
+                // Undo the selected wobble so the tile sits straight again.
+                Visual.RotateTo(0f, 0.15f, Ease.OutCubic);
             }
         }
 
@@ -118,7 +121,19 @@ namespace PicPair.Game
 
         public void ErrorShake()
         {
-            Visual.Shake(14f * scale * 4, 0.35f);
+            // Shake sideways while settling back to the rest position. Runs on the "move" channel so it
+            // replaces any lift tween; the old Shake restored its starting (raised) position and left the tile floating.
+            float strength = 14f * scale * 4;
+            var from = Visual.anchoredPosition;
+            var rt = Visual;
+            Tween.Kill(rt, "shake");
+            Tween.Run(rt, "move", 0.35f, Ease.Linear, p =>
+            {
+                if (!rt) return;
+                float s = strength * (1 - p) * Mathf.Sin(p * Mathf.PI * 8);
+                float k = Mathf.SmoothStep(0, 1, Mathf.Min(1, p * 1.6f));
+                rt.anchoredPosition = new Vector2(Mathf.Lerp(from.x, 0, k) + s, Mathf.Lerp(from.y, 0, k));
+            }, () => { if (rt) rt.anchoredPosition = Vector2.zero; });
             baseImg.color = new Color(1f, 0.6f, 0.6f);
             baseImg.ColorTo(Color.white, 0.4f);
         }

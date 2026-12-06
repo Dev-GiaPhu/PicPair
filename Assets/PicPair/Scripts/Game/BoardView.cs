@@ -142,13 +142,13 @@ namespace PicPair.Game
                 }
             }
             // mismatch
+            first.SetSelected(false);
+            t.SetSelected(false);
+            selected = null;
             first.ErrorShake();
             t.ErrorShake();
             AudioFx.Play(Sfx.Error);
             Haptics.Error();
-            first.SetSelected(false);
-            selected = null;
-            t.SetSelected(false);
             Mismatched?.Invoke();
         }
 
