@@ -1,0 +1,26 @@
+{
+    "name": "PicPair",
+    "rootNamespace": "PicPair",
+    "references": [
+        "PicPair.Core",
+        "UnityEngine.UI",
+        "Unity.TextMeshPro",
+        "Unity.InputSystem",
+        "NativeGallery.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [
+        {
+            "name": "com.yasirkula.nativegallery",
+            "expression": "",
+            "define": "PICPAIR_NATIVEGALLERY"
+        }
+    ],
+    "noEngineReferences": false
+}

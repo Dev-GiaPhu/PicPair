@@ -1,0 +1,383 @@
+using System;
+using PicPair.Core;
+using PicPair.Services;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace PicPair.UI
+{
+    /// <summary>Modal popup with dimmer, chunky panel and pop-in animation.</summary>
+    public abstract class Dialog : MonoBehaviour
+    {
+        protected RectTransform Root;
+        protected RectTransform Panel;
+        protected RectTransform Body;
+        protected CanvasGroup Group;
+        public bool Dismissable = true;
+        public event Action Closed;
+        private bool closing;
+
+        public static T Create<T>() where T : Dialog
+        {
+            var root = UIKit.Rect(typeof(T).Name, App.I.DialogRoot).Stretch();
+            var d = root.gameObject.AddComponent<T>();
+            d.Root = root;
+            d.Group = root.gameObject.AddComponent<CanvasGroup>();
+            var dim = UIKit.Dimmer(root);
+            var dimBtn = dim.gameObject.AddComponent<DimmerClick>();
+            dimBtn.Owner = d;
+            var size = d.Size;
+            d.Panel = UIKit.Panel(root).rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, -10), size);
+            d.Body = UIKit.Rect("Body", d.Panel).Stretch(40, 40, 50, 64);
+            App.I.Register(d);
+            d.Build();
+            d.Open();
+            return d;
+        }
+
+        protected virtual Vector2 Size => new Vector2(900, 620);
+        protected abstract void Build();
+
+        protected void Title(string key, params object[] args)
+        {
+            var rib = UIKit.Img(Panel, Art.Ui("ribbon"), "Ribbon", true).rectTransform;
+            rib.Place(new Vector2(0.5f, 1f), new Vector2(0, 6), new Vector2(Mathf.Min(Size.x + 120, 820), 150));
+            var t = UIKit.LocText(rib, key, 60, Color.white, Art.TitleMaterial, TextAlignmentOptions.Center, args);
+            t.rectTransform.Stretch(150, 150, 16, 40);
+            t.textWrappingMode = TextWrappingModes.NoWrap;
+            t.enableAutoSizing = true;
+            t.fontSizeMin = 30;
+            t.fontSizeMax = 60;
+        }
+
+        protected PicButton CloseButton()
+        {
+            var b = UIKit.IconButton(Panel, "red", "close", 96, Close);
+            ((RectTransform)b.transform).Place(new Vector2(1, 1), new Vector2(-10, -10), new Vector2(96, 100));
+            return b;
+        }
+
+        private void Open()
+        {
+            Group.alpha = 0;
+            Group.FadeTo(1, 0.2f);
+            Panel.localScale = Vector3.one * 0.6f;
+            Panel.ScaleTo(1f, 0.45f, Ease.OutBack);
+            AudioFx.Play(Sfx.Whoosh, 1.2f, 0.6f);
+            AudioFx.MusicDuck(true);
+        }
+
+        public void Close()
+        {
+            if (closing) return;
+            closing = true;
+            Group.blocksRaycasts = false;
+            App.I.Unregister(this);
+            if (!App.I.HasDialog) AudioFx.MusicDuck(false);
+            Panel.ScaleTo(0.7f, 0.18f, Ease.InBack);
+            Group.FadeTo(0, 0.2f, Ease.InQuad, () =>
+            {
+                Closed?.Invoke();
+                Destroy(gameObject);
+            });
+        }
+
+        private sealed class DimmerClick : MonoBehaviour, UnityEngine.EventSystems.IPointerClickHandler
+        {
+            public Dialog Owner;
+            public void OnPointerClick(UnityEngine.EventSystems.PointerEventData e) { if (Owner.Dismissable) Owner.Close(); }
+        }
+
+        protected static RectTransform Row(Transform parent, float height)
+        {
+            var r = UIKit.Rect("Row", parent);
+            var le = r.gameObject.AddComponent<LayoutElement>();
+            le.preferredHeight = height;
+            le.flexibleWidth = 1;
+            return r;
+        }
+
+        protected static VerticalLayoutGroup Column(RectTransform rt, float spacing = 18)
+        {
+            var v = rt.gameObject.AddComponent<VerticalLayoutGroup>();
+            v.spacing = spacing;
+            v.childAlignment = TextAnchor.UpperCenter;
+            v.childControlWidth = true;
+            v.childControlHeight = true;
+            v.childForceExpandHeight = false;
+            v.childForceExpandWidth = true;
+            return v;
+        }
+    }
+
+    public sealed class ConfirmDialog : Dialog
+    {
+        private TextMeshProUGUI message;
+        private Action onYes;
+        protected override Vector2 Size => new Vector2(860, 480);
+
+        protected override void Build()
+        {
+            message = UIKit.Text(Body, "", 44, UIKit.Ink);
+            message.rectTransform.Stretch(10, 10, 40, 150);
+            var yes = UIKit.Button(Body, "green", "yes", "check", new Vector2(300, 130), () => { Close(); onYes?.Invoke(); });
+            ((RectTransform)yes.transform).Place(new Vector2(0.5f, 0), new Vector2(170, 70), new Vector2(300, 130));
+            var no = UIKit.Button(Body, "red", "no", "close", new Vector2(300, 130), Close);
+            ((RectTransform)no.transform).Place(new Vector2(0.5f, 0), new Vector2(-170, 70), new Vector2(300, 130));
+        }
+
+        public void Setup(string text, Action yes)
+        {
+            message.text = text;
+            onYes = yes;
+        }
+    }
+
+    public sealed class SettingsDialog : Dialog
+    {
+        protected override Vector2 Size => new Vector2(980, 820);
+
+        protected override void Build()
+        {
+            Title("settings");
+            CloseButton();
+            var col = Column(Body, 14);
+            col.padding = new RectOffset(30, 30, 70, 10);
+            var d = SaveSystem.Data;
+            ToggleRow(col.transform, "sound", "sound", d.sound, v => { d.sound = v; SaveSystem.Save(); });
+            ToggleRow(col.transform, "music", "music", d.music, v => { d.music = v; SaveSystem.Save(); AudioFx.RefreshMusic(); });
+            ToggleRow(col.transform, "vibration", "vibrate", d.haptics, v => { d.haptics = v; SaveSystem.Save(); if (v) Haptics.Medium(); });
+
+            var langRow = Row(col.transform, 120);
+            LabelWithIcon(langRow, "language", "globe");
+            var en = UIKit.Button(langRow, Loc.Current == Lang.En ? "blue" : "white", null, null, new Vector2(170, 110), null);
+            var vi = UIKit.Button(langRow, Loc.Current == Lang.Vi ? "blue" : "white", null, null, new Vector2(170, 110), null);
+            AddLabel(en, "EN");
+            AddLabel(vi, "VI");
+            ((RectTransform)en.transform).Place(new Vector2(1, 0.5f), new Vector2(-200, 0), new Vector2(170, 110), new Vector2(1, 0.5f));
+            ((RectTransform)vi.transform).Place(new Vector2(1, 0.5f), new Vector2(0, 0), new Vector2(170, 110), new Vector2(1, 0.5f));
+            void SetLang(Lang l)
+            {
+                SaveSystem.Data.language = (int)l;
+                SaveSystem.Save();
+                Loc.Set(l);
+                en.Visual.GetComponent<Image>().sprite = Art.Ui(l == Lang.En ? "button_blue" : "button_white");
+                vi.Visual.GetComponent<Image>().sprite = Art.Ui(l == Lang.Vi ? "button_blue" : "button_white");
+            }
+            en.OnClick = () => SetLang(Lang.En);
+            vi.OnClick = () => SetLang(Lang.Vi);
+
+            var resetRow = Row(col.transform, 130);
+            var reset = UIKit.Button(resetRow, "orange", "reset_progress", "retry", new Vector2(520, 116), () =>
+                App.I.Confirm(Loc.T("reset_confirm"), () =>
+                {
+                    SaveSystem.ResetProgress();
+                    App.I.Toast("OK");
+                }), 40);
+            ((RectTransform)reset.transform).Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(520, 116));
+
+            var ver = UIKit.Text(Panel, "PicPair v" + Application.version, 26, new Color(0.5f, 0.45f, 0.6f));
+            ver.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 78), new Vector2(400, 40));
+        }
+
+        private static void AddLabel(PicButton b, string text)
+        {
+            var t = UIKit.Text(b.Visual.Find("Content"), text, 44, Color.white, Art.TitleMaterial);
+            var le = t.gameObject.AddComponent<LayoutElement>();
+            le.preferredWidth = 100;
+            le.preferredHeight = 60;
+        }
+
+        private static void LabelWithIcon(RectTransform row, string key, string icon)
+        {
+            var bubble = UIKit.Img(row, Art.Ui("circle"), "IconBg", false, UIKit.Sky);
+            bubble.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(50, 0), new Vector2(92, 92));
+            var ic = UIKit.Img(bubble.transform, Art.Icon(icon), "Icon");
+            ic.rectTransform.Stretch(14, 14, 14, 14);
+            var t = UIKit.LocText(row, key, 48, UIKit.Ink, null, TextAlignmentOptions.Left);
+            t.rectTransform.Stretch(120, 380, 0, 0);
+        }
+
+        private static void ToggleRow(Transform parent, string key, string icon, bool value, Action<bool> changed)
+        {
+            var row = Row(parent, 110);
+            LabelWithIcon(row, key, icon);
+            var t = ToggleSwitch.Create(row, value, changed);
+            ((RectTransform)t.transform).Place(new Vector2(1, 0.5f), new Vector2(-20, 0), new Vector2(150, 82), new Vector2(1, 0.5f));
+        }
+    }
+
+    /// <summary>Introduces a new mechanic phase or obstacle.</summary>
+    public sealed class PhaseDialog : Dialog
+    {
+        protected override Vector2 Size => new Vector2(1040, 640);
+        private TextMeshProUGUI desc;
+        private RectTransform demo;
+
+        protected override void Build()
+        {
+            Title("new_mechanic");
+            demo = UIKit.Rect("Demo", Body).Place(new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(560, 180));
+            desc = UIKit.Text(Body, "", 40, UIKit.Ink);
+            desc.rectTransform.Stretch(20, 20, 250, 160);
+            desc.enableAutoSizing = true;
+            desc.fontSizeMin = 26;
+            desc.fontSizeMax = 40;
+            var ok = UIKit.Button(Body, "green", "got_it", "check", new Vector2(380, 130), Close);
+            ((RectTransform)ok.transform).Place(new Vector2(0.5f, 0), new Vector2(0, 70), new Vector2(380, 130));
+        }
+
+        public void Setup(string titleKey, string descKey, string tileSprite, string arrowIcon, float arrowRot)
+        {
+            desc.text = "<size=54><color=#E04B5B>" + Loc.T(titleKey) + "</color></size>\n" + Loc.T(descKey);
+            // three tiles with an arrow, animated
+            for (int i = 0; i < 3; i++)
+            {
+                bool stone = tileSprite == "tile_stone";
+                var tile = UIKit.Img(demo, Art.Tile(stone ? "tile_stone" : "tile_base"), "T" + i);
+                tile.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(-190 + i * 190, 0), new Vector2(140, 160));
+                var cre = Art.Creatures;
+                if (cre.Count > 0 && !stone)
+                {
+                    var ic = UIKit.Img(tile.transform, cre[(i * 7 + 3) % cre.Count], "Icon");
+                    ic.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 12), new Vector2(128, 128));
+                }
+                if (tileSprite == "tile_ice")
+                {
+                    var ice = UIKit.Img(tile.transform, Art.Tile("tile_ice"), "Ice");
+                    ice.rectTransform.Stretch();
+                }
+                tile.rectTransform.localScale = Vector3.zero;
+                tile.rectTransform.ScaleTo(1f, 0.4f, Ease.OutBack, null, 0.2f + i * 0.1f);
+            }
+            if (!string.IsNullOrEmpty(arrowIcon))
+            {
+                var arrow = UIKit.Img(demo, Art.Icon(arrowIcon), "Arrow", false, UIKit.Gold);
+                arrow.rectTransform.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(110, 110));
+                arrow.rectTransform.localEulerAngles = new Vector3(0, 0, arrowRot);
+                Tween.Run(arrow, "bob", 100f, Ease.Linear, p =>
+                {
+                    if (!arrow) return;
+                    float s = 1 + 0.12f * Mathf.Sin(Time.unscaledTime * 6);
+                    arrow.rectTransform.localScale = Vector3.one * s;
+                });
+            }
+        }
+    }
+
+    public sealed class PauseDialog : Dialog
+    {
+        protected override Vector2 Size => new Vector2(820, 760);
+        public Action OnResume, OnRestart, OnLevels, OnHome;
+
+        protected override void Build()
+        {
+            Title("paused");
+            var col = Column(Body, 22);
+            col.padding = new RectOffset(110, 110, 80, 0);
+            Add(col.transform, "green", "resume", "play", () => { Close(); });
+            Add(col.transform, "yellow", "restart", "retry", () => { Close(); OnRestart?.Invoke(); });
+            Add(col.transform, "blue", "levels", "star", () => { Close(); OnLevels?.Invoke(); });
+            Add(col.transform, "purple", "settings", "gear", () => Create<SettingsDialog>());
+            Closed += () => OnResume?.Invoke();
+        }
+
+        private static void Add(Transform parent, string style, string key, string icon, Action a)
+        {
+            var b = UIKit.Button(parent, style, key, icon, new Vector2(560, 116), a, 44);
+            var le = b.gameObject.AddComponent<LayoutElement>();
+            le.preferredHeight = 116;
+        }
+    }
+
+    public sealed class ResultDialog : Dialog
+    {
+        protected override Vector2 Size => new Vector2(1000, 780);
+        private bool built;
+
+        protected override void Build() { Dismissable = false; }
+
+        public void SetupWin(int level, int stars, int score, int best, Action next, Action retry, Action levels)
+        {
+            if (built) return;
+            built = true;
+            Title("win_title");
+            var starRow = UIKit.Rect("Stars", Body).Place(new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(700, 220));
+            for (int i = 0; i < 3; i++)
+            {
+                var empty = UIKit.Img(starRow, Art.Ui("star_empty"), "E" + i);
+                float x = (i - 1) * 210, y = i == 1 ? 30 : -10;
+                float size = i == 1 ? 200 : 160;
+                empty.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(x, y), new Vector2(size, size));
+                if (i < stars)
+                {
+                    var full = UIKit.Img(starRow, Art.Ui("star_full"), "S" + i);
+                    full.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(x, y), new Vector2(size, size));
+                    full.rectTransform.localScale = Vector3.zero;
+                    int idx = i;
+                    full.rectTransform.ScaleTo(1f, 0.5f, Ease.OutBack, () =>
+                    {
+                        AudioFx.Play(Sfx.Star, 1f + idx * 0.15f);
+                        Haptics.Light();
+                        Game.Fx.Burst(full.rectTransform, UIKit.Gold, 14, 260f);
+                    }, 0.45f + i * 0.3f);
+                }
+            }
+
+            string praise = stars >= 3 ? "perfect" : stars == 2 ? "great" : "nice";
+            var praiseT = UIKit.LocText(Body, praise, 58, new Color32(224, 75, 91, 255), Art.DarkOutlineMaterial);
+            praiseT.color = UIKit.Gold;
+            praiseT.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0, -305), new Vector2(800, 80));
+
+            var scoreT = UIKit.Text(Body, Loc.T("score") + ": <color=#E04B5B>" + score + "</color>   " + Loc.T("best") + ": " + best, 44, UIKit.Ink);
+            scoreT.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0, -385), new Vector2(860, 70));
+            CountUp(scoreT, score, best);
+
+            var nextB = UIKit.Button(Body, "green", "next", "next", new Vector2(360, 140), () => { Close(); next(); });
+            ((RectTransform)nextB.transform).Place(new Vector2(0.5f, 0), new Vector2(190, 80), new Vector2(360, 140));
+            var retryB = UIKit.IconButton(Body, "yellow", "retry", 130, () => { Close(); retry(); });
+            ((RectTransform)retryB.transform).Place(new Vector2(0.5f, 0), new Vector2(-90, 80), new Vector2(130, 136));
+            var lvB = UIKit.IconButton(Body, "blue", "home", 130, () => { Close(); levels(); });
+            ((RectTransform)lvB.transform).Place(new Vector2(0.5f, 0), new Vector2(-250, 80), new Vector2(130, 136));
+            nextB.transform.Punch(0.08f, 0.6f);
+        }
+
+        private static void CountUp(TextMeshProUGUI t, int score, int best)
+        {
+            Tween.Run(t, "count", 1.0f, Ease.OutCubic, p =>
+            {
+                if (!t) return;
+                t.text = Loc.T("score") + ": <color=#E04B5B>" + Mathf.RoundToInt(score * p) + "</color>   " + Loc.T("best") + ": " + best;
+            }, null, 0.3f);
+        }
+
+        public void SetupLose(bool canRevive, Action revive, Action retry, Action levels)
+        {
+            if (built) return;
+            built = true;
+            Title("lose_title");
+            var clock = UIKit.Img(Body, Art.Icon("clock"), "Clock", false, UIKit.Coral);
+            clock.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0, -170), new Vector2(180, 180));
+            Tween.Run(clock, "wiggle", 100f, Ease.Linear, p =>
+            {
+                if (clock) clock.rectTransform.localEulerAngles = new Vector3(0, 0, Mathf.Sin(Time.unscaledTime * 10) * 8);
+            });
+            var msg = UIKit.LocText(Body, canRevive ? "lose_body" : "retry", 46, UIKit.Ink);
+            msg.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0, -320), new Vector2(860, 110));
+
+            if (canRevive)
+            {
+                var rev = UIKit.Button(Body, "green", "revive", "clock", new Vector2(360, 140), () => { Close(); revive(); });
+                ((RectTransform)rev.transform).Place(new Vector2(0.5f, 0), new Vector2(190, 80), new Vector2(360, 140));
+                rev.transform.Punch(0.08f, 0.6f);
+            }
+            var retryB = UIKit.Button(Body, canRevive ? "yellow" : "green", canRevive ? null : "retry", "retry",
+                canRevive ? new Vector2(130, 136) : new Vector2(360, 140), () => { Close(); retry(); });
+            ((RectTransform)retryB.transform).Place(new Vector2(0.5f, 0), canRevive ? new Vector2(-90, 80) : new Vector2(120, 80),
+                canRevive ? new Vector2(130, 136) : new Vector2(360, 140));
+            var lvB = UIKit.IconButton(Body, "blue", "home", 130, () => { Close(); levels(); });
+            ((RectTransform)lvB.transform).Place(new Vector2(0.5f, 0), canRevive ? new Vector2(-250, 80) : new Vector2(-170, 80), new Vector2(130, 136));
+        }
+    }
+}
