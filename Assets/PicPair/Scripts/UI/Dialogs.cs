@@ -119,7 +119,7 @@ namespace PicPair.UI
 
         protected override void Build()
         {
-            message = UIKit.Text(Body, "", 44, UIKit.Ink);
+            message = UIKit.Text(Body, "", 44, UIKit.Ink).Body();
             message.rectTransform.Stretch(10, 10, 40, 150);
             var yes = UIKit.Button(Body, "green", "yes", "check", new Vector2(300, 130), () => { Close(); onYes?.Invoke(); });
             ((RectTransform)yes.transform).Place(new Vector2(0.5f, 0), new Vector2(170, 70), new Vector2(300, 130));
@@ -179,7 +179,7 @@ namespace PicPair.UI
                 }), 40);
             ((RectTransform)reset.transform).Place(new Vector2(0.5f, 0.5f), new Vector2(205, 0), new Vector2(390, 116));
 
-            var ver = UIKit.Text(Panel, "PicPair v" + Application.version, 26, new Color(0.5f, 0.45f, 0.6f));
+            var ver = UIKit.Text(Panel, "PicPair v" + Application.version, 26, new Color(0.5f, 0.45f, 0.6f)).Body();
             ver.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 50), new Vector2(400, 36));
         }
 
@@ -213,7 +213,7 @@ namespace PicPair.UI
     /// <summary>Introduces a new mechanic phase or obstacle.</summary>
     public sealed class PhaseDialog : Dialog
     {
-        protected override Vector2 Size => new Vector2(1040, 640);
+        protected override Vector2 Size => new Vector2(1160, 760);
         private TextMeshProUGUI desc;
         private RectTransform demo;
 
@@ -221,13 +221,13 @@ namespace PicPair.UI
         {
             Title("new_mechanic");
             demo = UIKit.Rect("Demo", Body).Place(new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(560, 180));
-            desc = UIKit.Text(Body, "", 40, UIKit.Ink);
-            desc.rectTransform.Stretch(20, 20, 250, 160);
+            desc = UIKit.Text(Body, "", 40, UIKit.Ink).Body();
+            desc.rectTransform.Stretch(30, 30, 250, 170);
             desc.enableAutoSizing = true;
             desc.fontSizeMin = 26;
             desc.fontSizeMax = 40;
             var ok = UIKit.Button(Body, "green", "got_it", "check", new Vector2(380, 130), Close);
-            ((RectTransform)ok.transform).Place(new Vector2(0.5f, 0), new Vector2(0, 70), new Vector2(380, 130));
+            ((RectTransform)ok.transform).Place(new Vector2(0.5f, 0), new Vector2(0, 64), new Vector2(380, 124));
         }
 
         public void Setup(string titleKey, string descKey, string tileSprite, string arrowIcon, float arrowRot)
@@ -376,7 +376,7 @@ namespace PicPair.UI
             {
                 if (clock) clock.rectTransform.localEulerAngles = new Vector3(0, 0, Mathf.Sin(Time.unscaledTime * 10) * 8);
             });
-            var msg = UIKit.LocText(Body, canRevive ? bodyKey : "retry", 46, UIKit.Ink);
+            var msg = UIKit.LocText(Body, canRevive ? bodyKey : "retry", 46, UIKit.Ink).Body();
             msg.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0, -320), new Vector2(860, 110));
 
             if (canRevive)
@@ -542,7 +542,7 @@ namespace PicPair.UI
             }
             for (int i = 0; i < Mathf.Min(8, recs.Count); i++) Row(col.transform, i, recs[i]);
 
-            var note = UIKit.LocText(content, "lb_note", 28, new Color(UIKit.Ink.r, UIKit.Ink.g, UIKit.Ink.b, 0.6f));
+            var note = UIKit.LocText(content, "lb_note", 28, new Color(UIKit.Ink.r, UIKit.Ink.g, UIKit.Ink.b, 0.6f)).Body();
             note.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0, 20), new Vector2(700, 40));
         }
 

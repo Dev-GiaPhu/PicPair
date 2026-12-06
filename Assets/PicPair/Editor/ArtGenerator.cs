@@ -39,6 +39,8 @@ namespace PicPair.EditorTools
             public bool Relief;               // soft 3D lighting (toy styles)
             public float ShadowMul = 1f;      // softer drop shadows on light styles
             public bool Blobs;                // full-screen pastel blob backdrop (ui/bg_soft)
+            public float ButtonDepth = 16f;   // height of the 3D lip under buttons
+            public bool ToneEdge;             // outline buttons with a darker shade of their own colour (chunky game look)
             public string Dir => Id == "candy" ? Root : Root + "themes/" + Id + "/";
         }
 
@@ -91,7 +93,7 @@ namespace PicPair.EditorTools
             new Style
             {
                 // Light, airy pastel look: soft lavender borders instead of dark ink, gentle shadows.
-                Id = "soft", Ink = Hex("DCD0F4"), Outline = 3f, TileOutline = 3f, Gloss = 0.35f, ShadowMul = 0.55f, Blobs = true,
+                Id = "soft", Ink = Hex("DCD0F4"), Outline = 3f, TileOutline = 3f, Gloss = 0.5f, ShadowMul = 0.7f, Blobs = true, ButtonDepth = 24f, ToneEdge = true,
                 TileTop = Hex("FFFFFF"), TileBottom = Hex("F5F0FD"), TileSide = Hex("D6C8F2"),
                 Buttons = new[]
                 {
@@ -440,15 +442,18 @@ namespace PicPair.EditorTools
 
         private static void Button(string name, Color top, Color side)
         {
-            const int w = 160, h = 168;
+            int w = 160, h = 168 + (int)(S.ButtonDepth - 16f);
             var r = NewR(w, h);
             var face = RoundRect(80, 72, 70, 62, 34);
-            var under = Offset(face, 0, 16);
+            var under = Offset(face, 0, S.ButtonDepth);
+            Color edge = S.ToneEdge ? Darken(side, name.EndsWith("white") ? 0.12f : 0.28f) : S.Ink;
+            float ow = S.ToneEdge ? 5f : S.Outline;
             if (S.Halo != null) r.Fill(Grow(Union(face, under), 4), WithA(top, 0.5f), 9f);
-            else r.Shadow(Union(face, under), 8, 8, 0.3f * S.ShadowMul);
-            r.Part(under, side, S.Outline);
-            r.Fill(Grow(face, S.Outline), S.Ink);
-            r.Fill(face, Grad(Lighten(top, 0.12f), top, 10, 134));
+            else r.Shadow(Union(face, under), 8, 10, 0.3f * S.ShadowMul);
+            r.Fill(Grow(Union(face, under), ow), edge);
+            r.Fill(under, Grad(side, Darken(side, 0.12f), 72, 134 + S.ButtonDepth));
+            r.Fill(Grow(face, S.ToneEdge ? 2f : S.Outline), S.ToneEdge ? WithA(edge, 0.55f) : S.Ink);
+            r.Fill(face, Grad(Lighten(top, 0.14f), top, 10, 130));
             Lift(r, under, 10); Lift(r, face, 18);
             if (S.Gloss > 0)
             {
@@ -490,6 +495,16 @@ namespace PicPair.EditorTools
         private static void Pill(string name, Color c)
         {
             var r = new Raster(128, 96);
+            if (S.ToneEdge && name == "pill_dark")
+            {
+                // Chunky HUD plate: a darker lip underneath and a soft highlight along the top.
+                var face = RoundRect(64, 45, 60, 37, 37);
+                r.Fill(Offset(face, 0, 6), Darken(c, 0.35f));
+                r.Fill(face, c);
+                r.Fill(Subtract(Grow(face, -4), Offset(Grow(face, -4), 0, 5)), new Color(1, 1, 1, 0.22f));
+                r.Save(S.Dir + "ui/" + name + ".png");
+                return;
+            }
             r.Fill(RoundRect(64, 48, 60, 40, 40), c);
             if (S.Halo is Color h && name == "pill_dark") r.Fill(Subtract(RoundRect(64, 48, 60, 40, 40), RoundRect(64, 48, 57, 37, 37)), WithA(h, 0.6f));
             r.Save(S.Dir + "ui/" + name + ".png");

@@ -48,11 +48,11 @@ namespace PicPair.Game
 
             // Moves left: the main resource in this mode, so it sits in the middle and is big.
             var movesPill = UIKit.Img(top, Art.Ui("pill_dark"), "Moves", true).rectTransform;
-            movesPill.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(360, 120));
+            movesPill.Place(new Vector2(0.5f, 0.5f), new Vector2(-20, 0), new Vector2(310, 120));
             var ml = UIKit.LocText(movesPill, "moves", 32, new Color(1, 1, 1, 0.8f), Art.SoftMaterial, TextAlignmentOptions.Left);
-            ml.rectTransform.Stretch(34, 170, 0, 6);
+            ml.rectTransform.Stretch(30, 150, 0, 6);
             movesText = UIKit.Text(movesPill, "0", 72, UIKit.Gold, Art.TitleMaterial, TextAlignmentOptions.Right);
-            movesText.rectTransform.Stretch(170, 34, 0, 8);
+            movesText.rectTransform.Stretch(140, 30, 0, 8);
             movesText.textWrappingMode = TextWrappingModes.NoWrap;
 
             // Score with a star bar

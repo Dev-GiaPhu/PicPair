@@ -54,6 +54,16 @@ namespace PicPair.UI
 
         public static void Delay(float seconds, Action done) => Run(null, null, seconds, Ease.Linear, null, done);
 
+        public static bool IsRunning(object target, string channel)
+        {
+            if (instance == null) return false;
+            foreach (var i in instance.items)
+                if (!i.Killed && i.Target == target && i.Channel == channel) return true;
+            foreach (var i in instance.adding)
+                if (!i.Killed && i.Target == target && i.Channel == channel) return true;
+            return false;
+        }
+
         public static void Kill(object target, string channel = null)
         {
             if (instance == null) return;

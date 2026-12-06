@@ -78,6 +78,14 @@ namespace PicPair.UI
             return t;
         }
 
+        /// <summary>Switches a label to the lighter body weight (descriptions, long sentences).</summary>
+        public static TextMeshProUGUI Body(this TextMeshProUGUI t)
+        {
+            t.font = Art.BodyFont;
+            t.fontSharedMaterial = Art.BodyFont.material;
+            return t;
+        }
+
         /// <summary>Text bound to a localisation key (updates when the language changes).</summary>
         public static TextMeshProUGUI LocText(Transform parent, string key, float size, Color? color = null, Material mat = null,
             TextAlignmentOptions align = TextAlignmentOptions.Center, params object[] args)
@@ -280,7 +288,10 @@ namespace PicPair.UI
         {
             if (!interactable) return;
             pressed = true;
-            Tween.Run(Visual, "scale", 0.08f, Ease.OutQuad, p => { if (Visual) Visual.localScale = Vector3.Lerp(Visual.localScale, new Vector3(1.08f, 0.88f, 1f), p); });
+            // Press depth: the button sinks onto its 3D lip and squashes a little.
+            float depth = Mathf.Clamp(((RectTransform)transform).rect.height * 0.07f, 4f, 9f);
+            Tween.Run(Visual, "scale", 0.07f, Ease.OutQuad, p => { if (Visual) Visual.localScale = Vector3.Lerp(Visual.localScale, new Vector3(1.04f, 0.94f, 1f), p); });
+            Tween.Run(Visual, "press", 0.07f, Ease.OutQuad, p => { if (Visual) Visual.anchoredPosition = new Vector2(0, -depth * p); });
             Haptics.Light();
         }
 
@@ -289,6 +300,8 @@ namespace PicPair.UI
             if (!pressed) return;
             pressed = false;
             Visual.ScaleTo(hovered ? 1.06f : 1f, 0.35f, Ease.OutElastic);
+            float from = Visual.anchoredPosition.y;
+            Tween.Run(Visual, "press", 0.3f, Ease.OutBack, p => { if (Visual) Visual.anchoredPosition = new Vector2(0, Mathf.LerpUnclamped(from, 0, p)); });
         }
 
         public void OnPointerClick(PointerEventData e)
@@ -306,6 +319,7 @@ namespace PicPair.UI
                 Tween.Kill(Visual);
                 Visual.localScale = Vector3.one;
                 Visual.localEulerAngles = Vector3.zero;
+                Visual.anchoredPosition = Vector2.zero;
             }
         }
     }

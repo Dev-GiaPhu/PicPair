@@ -10,8 +10,7 @@ namespace PicPair.EditorTools
     /// <summary>One-click project setup (also run from the command line in batch mode).</summary>
     public static class ProjectSetup
     {
-        private const string FontTtf = "Assets/PicPair/Resources/PicPair/Fonts/SNPro-Bold.ttf";
-        private const string FontAsset = "Assets/PicPair/Resources/PicPair/Fonts/SNPro SDF.asset";
+        private const string FontDir = "Assets/PicPair/Resources/PicPair/Fonts/";
         private const string ScenePath = "Assets/PicPair/Scenes/Main.unity";
 
         [MenuItem("PicPair/Setup/1. Import TMP Essentials")]
@@ -40,33 +39,51 @@ namespace PicPair.EditorTools
 
         public static void CreateFont()
         {
-            var ttf = AssetDatabase.LoadAssetAtPath<Font>(FontTtf);
-            if (ttf == null) { Debug.LogError("[PicPair] Font missing: " + FontTtf); return; }
-            if (AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontAsset) != null) AssetDatabase.DeleteAsset(FontAsset);
-
-            var fa = TMP_FontAsset.CreateFontAsset(ttf, 72, 8, GlyphRenderMode.SDFAA, 2048, 2048, AtlasPopulationMode.Dynamic, true);
-            fa.name = "SNPro SDF";
-            AssetDatabase.CreateAsset(fa, FontAsset);
-            fa.atlasTextures[0].name = "SNPro SDF Atlas";
-            AssetDatabase.AddObjectToAsset(fa.atlasTextures[0], fa);
-            fa.material.name = "SNPro SDF Material";
-            AssetDatabase.AddObjectToAsset(fa.material, fa);
-
-            // Check Vietnamese coverage.
-            const string vi = "ÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚÝàáâãèéêìíòóôõùúýĂăĐđĨĩŨũƠơƯưẠạẢảẤấẦầẨẩẪẫẬậẮắẰằẲẳẴẵẶặẸẹẺẻẼẽẾếỀềỂểỄễỆệỈỉỊịỌọỎỏỐốỒồỔổỖỗỘộỚớỜờỞởỠỡỢợỤụỦủỨứỪừỬửỮữỰựỲỳỴỵỶỷỸỹ";
-            bool ok = fa.TryAddCharacters(vi, out string missing);
-            if (!ok && !string.IsNullOrEmpty(missing)) Debug.LogWarning("[PicPair] Font is missing Vietnamese glyphs: " + missing);
-            else Debug.Log("[PicPair] Font covers Vietnamese.");
-            fa.ClearFontAssetData(true);
-            EditorUtility.SetDirty(fa);
-
+            var main = MakeFont("Baloo2-ExtraBold", "Baloo2 SDF", 90, 18);
+            MakeFont("Baloo2-SemiBold", "Baloo2 Body SDF", 72, 8);
+            if (main == null) return;
             var settings = TMP_Settings.instance;
             if (settings != null)
             {
                 var so = new SerializedObject(settings);
                 var p = so.FindProperty("m_defaultFontAsset");
-                if (p != null) { p.objectReferenceValue = fa; so.ApplyModifiedProperties(); }
+                if (p != null) { p.objectReferenceValue = main; so.ApplyModifiedProperties(); }
             }
+            AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>Batch mode: rebuild only the font assets.</summary>
+        public static void BatchFonts() => CreateFont();
+
+        private static TMP_FontAsset MakeFont(string ttfName, string assetName, int sampling, int padding)
+        {
+            string ttfPath = FontDir + ttfName + ".ttf", assetPath = FontDir + assetName + ".asset";
+            var ttf = AssetDatabase.LoadAssetAtPath<Font>(ttfPath);
+            if (ttf == null) { Debug.LogError("[PicPair] Font missing: " + ttfPath); return null; }
+            if (AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(assetPath) != null) AssetDatabase.DeleteAsset(assetPath);
+
+            var fa = TMP_FontAsset.CreateFontAsset(ttf, sampling, padding, GlyphRenderMode.SDFAA, 2048, 2048, AtlasPopulationMode.Dynamic, true);
+            fa.name = assetName;
+            // Baloo has a very deep descender (made for Devanagari), which makes Latin labels sit high in buttons.
+            // A shallower descent line centres them like other fonts; Vietnamese marks still fit under the ascent.
+            var fi = fa.faceInfo;
+            fi.descentLine = -0.42f * fi.pointSize;
+            fi.lineHeight = fi.ascentLine - fi.descentLine + 0.06f * fi.pointSize;
+            fa.faceInfo = fi;
+            AssetDatabase.CreateAsset(fa, assetPath);
+            fa.atlasTextures[0].name = assetName + " Atlas";
+            AssetDatabase.AddObjectToAsset(fa.atlasTextures[0], fa);
+            fa.material.name = assetName + " Material";
+            AssetDatabase.AddObjectToAsset(fa.material, fa);
+
+            // Check Vietnamese coverage.
+            const string vi = "ÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚÝàáâãèéêìíòóôõùúýĂăĐđĨĩŨũƠơƯưẠạẢảẤấẦầẨẩẪẫẬậẮắẰằẲẳẴẵẶặẸẹẺẻẼẽẾếỀềỂểỄễỆệỈỉỊịỌọỎỏỐốỒồỔổỖỗỘộỚớỜờỞởỠỡỢợỤụỦủỨứỪừỬửỮữỰựỲỳỴỵỶỷỸỹ★▶•×";
+            bool ok = fa.TryAddCharacters(vi, out string missing);
+            if (!ok && !string.IsNullOrEmpty(missing)) Debug.LogWarning("[PicPair] " + assetName + " is missing glyphs: " + missing);
+            else Debug.Log("[PicPair] " + assetName + " covers Vietnamese.");
+            fa.ClearFontAssetData(true);
+            EditorUtility.SetDirty(fa);
+            return fa;
         }
 
         public static void CreateScene()

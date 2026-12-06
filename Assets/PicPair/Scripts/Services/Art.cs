@@ -41,6 +41,7 @@ namespace PicPair.Services
             Theme = t;
             titleMat = softMat = darkOutlineMat = null;
             extrude.Clear();
+            outlined.Clear();
             Cache.Clear();
         }
 
@@ -88,13 +89,36 @@ namespace PicPair.Services
             }
         }
 
+        /// <summary>Main game font: Baloo 2 ExtraBold (rounded, chunky, full Vietnamese). SN Pro stays as a fallback for rare symbols.</summary>
         public static TMP_FontAsset Font
         {
             get
             {
-                if (font == null) font = Resources.Load<TMP_FontAsset>("PicPair/Fonts/SNPro SDF");
+                if (font == null)
+                {
+                    font = Resources.Load<TMP_FontAsset>("PicPair/Fonts/Baloo2 SDF");
+                    var sn = Resources.Load<TMP_FontAsset>("PicPair/Fonts/SNPro SDF");
+                    if (font == null) font = sn;
+                    else if (sn != null)
+                    {
+                        if (font.fallbackFontAssetTable == null) font.fallbackFontAssetTable = new List<TMP_FontAsset>();
+                        if (!font.fallbackFontAssetTable.Contains(sn)) font.fallbackFontAssetTable.Add(sn);
+                    }
+                }
                 if (font == null) font = TMP_Settings.defaultFontAsset;
                 return font;
+            }
+        }
+
+        private static TMP_FontAsset bodyFont;
+
+        /// <summary>Lighter weight of the same family for longer descriptions (uses its own default material).</summary>
+        public static TMP_FontAsset BodyFont
+        {
+            get
+            {
+                if (bodyFont == null) bodyFont = Resources.Load<TMP_FontAsset>("PicPair/Fonts/Baloo2 Body SDF");
+                return bodyFont != null ? bodyFont : Font;
             }
         }
 
@@ -128,9 +152,38 @@ namespace PicPair.Services
             return m;
         }
 
+        private static readonly Dictionary<string, Material> outlined = new Dictionary<string, Material>();
+
+        /// <summary>Sticker-style text: a thick outline in any colour (e.g. white around the logo), optional hard drop.</summary>
+        public static Material Outlined(Color outline, float width, Color? drop = null)
+        {
+            string key = ColorUtility.ToHtmlStringRGBA(outline) + width + (drop.HasValue ? ColorUtility.ToHtmlStringRGBA(drop.Value) : "");
+            if (outlined.TryGetValue(key, out var m) && m != null) return m;
+            m = new Material(Font.material) { name = "PicPair outlined" };
+            m.EnableKeyword("OUTLINE_ON");
+            m.SetFloat(ShaderUtilities.ID_OutlineWidth, width);
+            m.SetColor(ShaderUtilities.ID_OutlineColor, outline);
+            m.SetFloat(ShaderUtilities.ID_FaceDilate, width * 0.7f);
+            if (drop is Color d)
+            {
+                m.EnableKeyword("UNDERLAY_ON");
+                m.SetColor(ShaderUtilities.ID_UnderlayColor, d);
+                m.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, -0.8f);
+                m.SetFloat(ShaderUtilities.ID_UnderlaySoftness, 0f);
+                m.SetFloat(ShaderUtilities.ID_UnderlayDilate, width + 0.1f);
+            }
+            outlined[key] = m;
+            return m;
+        }
+
+        /// <summary>The main font has a wider SDF spread (padding 18 at 90) so thick sticker outlines work; regular
+        /// outlines are scaled down to keep the same look as before.</summary>
+        private const float PadScale = 0.6f;
+
         private static Material MakeMat(string name, float outline, Color outlineColor, bool underlay)
         {
             var mat = new Material(Font.material) { name = "PicPair " + name };
+            outline *= PadScale;
             if (outline > 0)
             {
                 mat.EnableKeyword("OUTLINE_ON");
@@ -142,9 +195,9 @@ namespace PicPair.Services
             {
                 mat.EnableKeyword("UNDERLAY_ON");
                 mat.SetColor(ShaderUtilities.ID_UnderlayColor, new Color(0.08f, 0.06f, 0.18f, 0.6f));
-                mat.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, -0.9f);
+                mat.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, -0.9f * PadScale);
                 mat.SetFloat(ShaderUtilities.ID_UnderlaySoftness, 0.15f);
-                mat.SetFloat(ShaderUtilities.ID_UnderlayDilate, outline > 0 ? 0.3f : 0f);
+                mat.SetFloat(ShaderUtilities.ID_UnderlayDilate, outline > 0 ? 0.3f * PadScale : 0f);
             }
             return mat;
         }
