@@ -24,6 +24,9 @@ namespace PicPair.UI
             public bool Unscaled = true;
         }
 
+        /// <summary>Optional check that holds a tween in place (used to freeze gameplay while a dialog is open).</summary>
+        public static Func<object, bool> PauseWhen;
+
         private static Tween instance;
         private readonly List<Item> items = new List<Item>();
         private readonly List<Item> adding = new List<Item>();
@@ -73,6 +76,7 @@ namespace PicPair.UI
                 var i = items[k];
                 if (i.Killed) continue;
                 if (i.Target is UnityEngine.Object uo && uo == null) { i.Killed = true; continue; }
+                if (PauseWhen != null && i.Target != null && PauseWhen(i.Target)) continue;
                 if (i.Delay > 0) { i.Delay -= dt; if (i.Delay > 0) continue; }
                 i.Time += dt;
                 float p = Mathf.Clamp01(i.Time / i.Duration);

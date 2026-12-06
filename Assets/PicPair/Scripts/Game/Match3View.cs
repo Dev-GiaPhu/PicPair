@@ -250,7 +250,7 @@ namespace PicPair.Game
             ta.Rt.MoveTo(PiecePos(b.R, b.C), dur, Ease.OutQuad);
             tb.Rt.MoveTo(PiecePos(a.R, a.C), dur, Ease.OutQuad);
             AudioFx.Play(Sfx.Whoosh, 1.5f, 0.5f);
-            yield return new WaitForSecondsRealtime(dur);
+            yield return Wait(dur);
             if (!result.Valid)
             {
                 ta.Rt.MoveTo(PiecePos(a.R, a.C), dur, Ease.OutQuad);
@@ -259,7 +259,7 @@ namespace PicPair.Game
                 tb.ErrorShake();
                 AudioFx.Play(Sfx.Error);
                 Haptics.Light();
-                yield return new WaitForSecondsRealtime(dur);
+                yield return Wait(dur);
                 Busy = false;
                 MoveFinished?.Invoke(result, false);
                 yield break;
@@ -284,7 +284,7 @@ namespace PicPair.Game
             if (result.Shuffled)
             {
                 App.I.Toast(Loc.T("no_moves"));
-                yield return new WaitForSecondsRealtime(0.4f);
+                yield return Wait(0.4f);
                 yield return Reshuffle();
             }
             Busy = false;
@@ -342,7 +342,7 @@ namespace PicPair.Game
             foreach (var (_, piece) in w.Cleared) if (piece.Type >= 0 && piece.Type < Collected.Length) Collected[piece.Type]++;
             foreach (var (_, piece) in w.Created) if (piece.Type >= 0 && piece.Type < Collected.Length) Collected[piece.Type]++;
             WavePlayed?.Invoke(w, wave);
-            yield return new WaitForSecondsRealtime(0.26f);
+            yield return Wait(0.26f);
 
             // 4) everything falls; new pieces drop in from above the board
             float longest = 0;
@@ -372,7 +372,7 @@ namespace PicPair.Game
                     if (moved[r, c] != null) views[r, c] = moved[r, c];
             Sort();
             if (longest > 0) AudioFx.Play(Sfx.Pop, 0.9f, 0.5f);
-            yield return new WaitForSecondsRealtime(longest + 0.04f);
+            yield return Wait(longest + 0.04f);
         }
 
         /// <summary>A beam across the row/column, or a ring for a bomb.</summary>
@@ -409,6 +409,19 @@ namespace PicPair.Game
             }
         }
 
+        /// <summary>Like WaitForSecondsRealtime, but the clock stops while a dialog (pause, settings) is open,
+        /// so a running cascade holds still until the player comes back.</summary>
+        private static IEnumerator Wait(float seconds)
+        {
+            float t = 0;
+            while (t < seconds)
+            {
+                yield return null;
+                if (!App.I.GameplayPaused) t += Time.unscaledDeltaTime;
+            }
+            while (App.I.GameplayPaused) yield return null;
+        }
+
         private IEnumerator Reshuffle()
         {
             AudioFx.Play(Sfx.Shuffle);
@@ -422,7 +435,7 @@ namespace PicPair.Game
                     t.Appear((r + c) * 0.02f);
                 }
             Sort();
-            yield return new WaitForSecondsRealtime(0.5f);
+            yield return Wait(0.5f);
         }
 
         /// <summary>Shuffle booster.</summary>

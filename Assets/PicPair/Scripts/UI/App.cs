@@ -20,6 +20,7 @@ namespace PicPair.UI
 
         public RectTransform ScreensRoot { get; private set; }
         public RectTransform DialogRoot { get; private set; }
+        public RectTransform FxRoot { get; private set; }
         public RectTransform OverlayRoot { get; private set; }
         public RectTransform CanvasRect { get; private set; }
         public PhotoStore Photos { get; private set; }
@@ -79,6 +80,24 @@ namespace PicPair.UI
         }
 
         private GameObject canvasGo;
+        private CanvasScaler scaler;
+        private const float MinUiWidth = 1440f, UiHeight = 1080f;
+        private const int MinWindowW = 1024, MinWindowH = 600;
+
+        private void UpdateScale()
+        {
+            if (scaler == null || Screen.width <= 0 || Screen.height <= 0) return;
+            float k = Mathf.Min(Screen.height / UiHeight, Screen.width / MinUiWidth);
+            if (!Mathf.Approximately(scaler.scaleFactor, k)) scaler.scaleFactor = k;
+        }
+
+        /// <summary>Desktop: a window dragged smaller than 1024x600 snaps back, so nothing gets cramped.</summary>
+        private void KeepMinimumWindow()
+        {
+            if (Application.isMobilePlatform || Application.isEditor || Screen.fullScreenMode != FullScreenMode.Windowed) return;
+            if (Screen.width >= MinWindowW && Screen.height >= MinWindowH) return;
+            Screen.SetResolution(Mathf.Max(Screen.width, MinWindowW), Mathf.Max(Screen.height, MinWindowH), FullScreenMode.Windowed);
+        }
 
         private void BuildUi()
         {
@@ -89,6 +108,7 @@ namespace PicPair.UI
             Game = ScreenBase.Create<GameScreen>(ScreensRoot);
             Match3 = ScreenBase.Create<Match3Screen>(ScreensRoot);
             PhotosPage = ScreenBase.Create<PhotosScreen>(ScreensRoot);
+            Tween.PauseWhen = IsPausedTarget;
             current = null;
             Show(Menu, false);
         }
@@ -196,6 +216,12 @@ namespace PicPair.UI
                 Match3.DebugPlayMove();
                 yield return new WaitForSecondsRealtime(0.3f);
                 ScreenCapture.CaptureScreenshot(P("19_m3_move"));
+                // Settings opened mid-cascade: the board must hold still and effects stay under the dialog.
+                Dialog.Create<SettingsDialog>();
+                yield return new WaitForSecondsRealtime(1.5f);
+                ScreenCapture.CaptureScreenshot(P("19b_m3_settings_mid_move"));
+                yield return new WaitForSecondsRealtime(0.2f);
+                CloseAllDialogs();
                 yield return new WaitForSecondsRealtime(2.5f);
                 OpenLevel(GameMode.Match3, 9);
                 yield return new WaitForSecondsRealtime(2.5f);
@@ -298,11 +324,11 @@ namespace PicPair.UI
             var canvas = go.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.pixelPerfect = false;
-            var scaler = go.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920, 1080);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 1f;
+            // Scale so the layout always has at least 1080 units of height and 1440 of width (4:3): wide
+            // screens get extra width, narrow windows shrink the whole UI instead of cutting it off.
+            scaler = go.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+            UpdateScale();
             go.AddComponent<GraphicRaycaster>();
             CanvasRect = (RectTransform)go.transform;
 
@@ -333,12 +359,15 @@ namespace PicPair.UI
             var safe = UIKit.Rect("Safe", CanvasRect).Stretch();
             safe.gameObject.AddComponent<SafeArea>();
             ScreensRoot = UIKit.Rect("Screens", safe).Stretch();
+            FxRoot = UIKit.Rect("Fx", CanvasRect).Stretch();
             DialogRoot = UIKit.Rect("Dialogs", CanvasRect).Stretch();
             OverlayRoot = UIKit.Rect("Overlay", CanvasRect).Stretch();
         }
 
         private void Update()
         {
+            UpdateScale();
+            KeepMinimumWindow();
             if (bgPattern != null && bgPattern.texture != null)
             {
                 var size = CanvasRect.rect.size;
@@ -403,6 +432,16 @@ namespace PicPair.UI
         internal void Register(Dialog d) => dialogs.Add(d);
         internal void Unregister(Dialog d) => dialogs.Remove(d);
         public bool HasDialog => dialogs.Count > 0;
+
+        /// <summary>True while a dialog covers a game screen: board animations, cascades and effects wait.</summary>
+        public bool GameplayPaused => dialogs.Count > 0 && current != null && (current == Game || current == Match3);
+
+        private bool IsPausedTarget(object target)
+        {
+            if (!GameplayPaused) return false;
+            Transform t = target is Component c ? (c ? c.transform : null) : target is GameObject g ? (g ? g.transform : null) : null;
+            return t != null && (t.IsChildOf(current.transform) || t.IsChildOf(FxRoot));
+        }
 
         public void CloseAllDialogs()
         {
