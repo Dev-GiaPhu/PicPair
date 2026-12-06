@@ -300,7 +300,7 @@ namespace PicPair.UI
 
         protected override void Build() { Dismissable = false; }
 
-        public void SetupWin(int level, int stars, int score, int best, Action next, Action retry, Action levels)
+        public void SetupWin(int level, int stars, int score, int best, Action next, Action retry, Action levels, int rank = 0)
         {
             if (built) return;
             built = true;
@@ -335,6 +335,16 @@ namespace PicPair.UI
             var scoreT = UIKit.Text(Body, Loc.T("score") + ": <color=#E04B5B>" + score + "</color>   " + Loc.T("best") + ": " + best, 44, UIKit.Ink);
             scoreT.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0, -385), new Vector2(860, 70));
             CountUp(scoreT, score, best);
+            if (rank > 0 && rank <= 10)
+            {
+                var pill = UIKit.Img(Panel, Art.Ui("pill_dark"), "Rank", true, new Color(0.85f, 0.3f, 0.35f, 1f));
+                pill.rectTransform.Place(new Vector2(1f, 1f), new Vector2(-30, -110), new Vector2(250, 64), new Vector2(1f, 1f));
+                var rt = UIKit.Text(pill.transform, Loc.T("lb_rank", rank), 34, Color.white, Art.SoftMaterial);
+                rt.rectTransform.Stretch(14, 14, 0, 4);
+                pill.rectTransform.localEulerAngles = new Vector3(0, 0, -8);
+                pill.rectTransform.localScale = Vector3.zero;
+                pill.rectTransform.ScaleTo(1f, 0.5f, Ease.OutBack, null, 1.4f);
+            }
 
             var nextB = UIKit.Button(Body, "green", "next", "next", new Vector2(360, 140), () => { Close(); next(); });
             ((RectTransform)nextB.transform).Place(new Vector2(0.5f, 0), new Vector2(190, 80), new Vector2(360, 140));
@@ -389,14 +399,14 @@ namespace PicPair.UI
     /// <summary>Pick a visual style. Each card previews the style's tile, buttons and background.</summary>
     public sealed class ThemeDialog : Dialog
     {
-        protected override Vector2 Size => new Vector2(1640, 780);
+        protected override Vector2 Size => new Vector2(1760, 780);
 
         protected override void Build()
         {
             Title("theme_title");
             CloseButton();
             var themes = Art.Themes;
-            float cardW = 290, gap = 20;
+            float gap = 16, cardW = Mathf.Min(290f, (Size.x - 100 - gap * (themes.Length - 1)) / themes.Length);
             float x0 = -(themes.Length - 1) * (cardW + gap) / 2f;
             for (int i = 0; i < themes.Length; i++)
                 Card(themes[i], new Vector2(x0 + i * (cardW + gap), -30), new Vector2(cardW, 540), i);
@@ -433,11 +443,12 @@ namespace PicPair.UI
             for (int k = 0; k < 2; k++)
             {
                 var tile = UIKit.Img(sw.transform, Art.OfTheme(t, "tiles/tile_base"), "Tile" + k);
-                tile.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(-58 + k * 116, -26), new Vector2(116, 132), new Vector2(0.5f, 1f));
+                float ts = Mathf.Min(116f, (size.x - 44) / 2f);
+                tile.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2((k - 0.5f) * ts, -26), new Vector2(ts, ts * 1.14f), new Vector2(0.5f, 1f));
                 if (cre.Count > 0)
                 {
                     var ic = UIKit.Img(tile.transform, cre[(index * 5 + k * 11 + 2) % cre.Count], "Icon");
-                    ic.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 8), new Vector2(104, 104));
+                    ic.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, ts * 0.07f), new Vector2(ts * 0.9f, ts * 0.9f));
                 }
             }
             // Mini buttons.
@@ -446,11 +457,12 @@ namespace PicPair.UI
             {
                 var mb = UIKit.Img(sw.transform, Art.OfTheme(t, "ui/button_" + styles[k]), "Btn" + k, true);
                 mb.pixelsPerUnitMultiplier = 2f;
-                mb.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(-78 + k * 78, 22), new Vector2(70, 72), new Vector2(0.5f, 0f));
+                float bw = Mathf.Min(70f, (size.x - 60) / 3f);
+                mb.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2((k - 1) * (bw + 6), 22), new Vector2(bw, bw * 1.03f), new Vector2(0.5f, 0f));
             }
             var panel = UIKit.Img(sw.transform, Art.OfTheme(t, "ui/panel"), "Panel", true);
             panel.pixelsPerUnitMultiplier = 2.4f;
-            panel.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0, 108), new Vector2(210, 64), new Vector2(0.5f, 0f));
+            panel.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0, 108), new Vector2(size.x - 80, 64), new Vector2(0.5f, 0f));
 
             var name = UIKit.Text(b.Visual, t.Name, 40, UIKit.Ink);
             name.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0, 128), new Vector2(size.x - 40, 54));
@@ -465,6 +477,95 @@ namespace PicPair.UI
             }
             rt.localScale = Vector3.zero;
             rt.ScaleTo(1f, 0.35f, Ease.OutBack, null, 0.1f + index * 0.06f);
+        }
+    }
+}
+
+namespace PicPair.UI
+{
+    /// <summary>Best runs on this device (no account needed).</summary>
+    public sealed class LeaderboardDialog : Dialog
+    {
+        protected override Vector2 Size => new Vector2(1180, 900);
+        private static readonly Color[] Medal = { new Color32(255, 200, 60, 255), new Color32(190, 200, 220, 255), new Color32(222, 140, 80, 255) };
+
+        protected override void Build()
+        {
+            Title("leaderboard");
+            CloseButton();
+            var d = SaveSystem.Data;
+
+            // Summary chips
+            Chip(new Vector2(-260, -70), "lb_total_stars", d.TotalStars.ToString(), "star_full");
+            Chip(new Vector2(260, -70), "lb_best_level", Mathf.Max(0, d.unlocked - 1).ToString(), null);
+
+            var list = UIKit.Rect("List", Body);
+            list.anchorMin = new Vector2(0, 0);
+            list.anchorMax = new Vector2(1, 1);
+            list.offsetMin = new Vector2(20, 60);
+            list.offsetMax = new Vector2(-20, -150);
+            var col = Column(list, 10);
+            col.childForceExpandHeight = false;
+
+            var recs = d.records;
+            if (recs.Count == 0)
+            {
+                var empty = UIKit.LocText(list, "lb_empty", 44, UIKit.Ink);
+                Destroy(col);
+                empty.rectTransform.Stretch(20, 20, 40, 40);
+            }
+            for (int i = 0; i < Mathf.Min(8, recs.Count); i++) Row(col.transform, i, recs[i]);
+
+            var note = UIKit.LocText(Body, "lb_note", 28, new Color(UIKit.Ink.r, UIKit.Ink.g, UIKit.Ink.b, 0.6f));
+            note.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0, 20), new Vector2(700, 40));
+        }
+
+        private void Chip(Vector2 pos, string labelKey, string value, string icon)
+        {
+            var chip = UIKit.Img(Body, Art.Ui("pill_dark"), "Chip", true);
+            chip.rectTransform.Place(new Vector2(0.5f, 1f), pos, new Vector2(460, 96));
+            var label = UIKit.LocText(chip.transform, labelKey, 32, Color.white, Art.SoftMaterial, TextAlignmentOptions.Left);
+            label.rectTransform.Stretch(icon != null ? 100 : 34, 130, 0, 4);
+            var v = UIKit.Text(chip.transform, value, 50, UIKit.Gold, Art.SoftMaterial, TextAlignmentOptions.Right);
+            v.rectTransform.Stretch(300, 30, 0, 6);
+            if (icon != null)
+            {
+                var ic = UIKit.Img(chip.transform, Art.Ui(icon), "Icon");
+                ic.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(50, 4), new Vector2(84, 84));
+            }
+        }
+
+        private static void Row(Transform parent, int index, RunRecord r)
+        {
+            var row = UIKit.Img(parent, Art.Ui("card_white"), "Row", true).rectTransform;
+            row.GetComponent<Image>().pixelsPerUnitMultiplier = 2.2f;
+            var le = row.gameObject.AddComponent<LayoutElement>();
+            le.preferredHeight = 72;
+
+            var badge = UIKit.Img(row, Art.Ui("circle"), "Badge", false, index < 3 ? Medal[index] : new Color(0.55f, 0.58f, 0.75f));
+            badge.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(46, 4), new Vector2(56, 56));
+            var num = UIKit.Text(badge.transform, (index + 1).ToString(), 32, Color.white, Art.SoftMaterial);
+            num.rectTransform.Stretch(0, 0, 0, 4);
+
+            var lv = UIKit.Text(row, Loc.T("level_n", r.level), 36, UIKit.Ink, null, TextAlignmentOptions.Left);
+            lv.rectTransform.Stretch(96, 0, 0, 8);
+            lv.rectTransform.anchorMax = new Vector2(0.34f, 1);
+
+            for (int s = 0; s < 3; s++)
+            {
+                var st = UIKit.Img(row, Art.Ui(s < r.stars ? "star_full" : "star_empty"), "S" + s);
+                st.rectTransform.Place(new Vector2(0.42f, 0.5f), new Vector2(s * 46, 4), new Vector2(46, 46));
+            }
+
+            var date = UIKit.Text(row, new System.DateTime(r.ticks).ToString("dd/MM"), 28, new Color(UIKit.Ink.r, UIKit.Ink.g, UIKit.Ink.b, 0.55f));
+            date.rectTransform.Place(new Vector2(0.62f, 0.5f), new Vector2(0, 4), new Vector2(140, 50));
+
+            var sc = UIKit.Text(row, r.score.ToString("N0"), 40, new Color32(224, 75, 91, 255), null, TextAlignmentOptions.Right);
+            sc.rectTransform.Stretch(0, 34, 0, 8);
+            sc.rectTransform.anchorMin = new Vector2(0.7f, 0);
+
+            row.localScale = Vector3.zero;
+            row.ScaleTo(1f, 0.35f, Ease.OutBack, null, 0.05f * index);
         }
     }
 }

@@ -31,10 +31,10 @@ namespace PicPair.Core
 
         private static readonly (int r, int c)[] Sizes =
         {
-            (5, 8), (6, 8), (6, 10), (6, 10), (7, 10),   // 1-5
-            (6, 10), (6, 12), (7, 12), (7, 12), (8, 12), // 6-10
-            (6, 12), (7, 12), (7, 14), (8, 14), (8, 14), // 11-15
-            (7, 12), (7, 14), (8, 14), (8, 14), (8, 16), // 16-20
+            (6, 10), (7, 10), (7, 12), (8, 12), (8, 14),   // 1-5
+            (7, 12), (8, 12), (8, 14), (8, 14), (9, 14),   // 6-10
+            (8, 14), (8, 14), (9, 14), (9, 16), (9, 16),   // 11-15
+            (8, 14), (9, 14), (9, 16), (9, 16), (9, 18),   // 16-20
         };
 
         private static readonly ShiftMode[] MixedModes =
@@ -57,10 +57,10 @@ namespace PicPair.Core
             }
             else
             {
-                // Endless: alternate between the three largest boards.
+                // Endless: alternate between the largest boards.
                 int k = (level - 21) % 3;
-                spec.Rows = k == 0 ? 7 : 8;
-                spec.Cols = k == 0 ? 14 : (k == 1 ? 14 : 16);
+                spec.Rows = 9;
+                spec.Cols = k == 0 ? 16 : 18;
             }
 
             switch (spec.Phase)
@@ -99,8 +99,8 @@ namespace PicPair.Core
             int tiles = cells - spec.Stones;
             spec.Types = Math.Max(4, Math.Min(maxTypes, tiles / 4));
 
-            // Time: generous early, tightening slowly, never below 2.2s per pair.
-            double perPair = Math.Max(2.2, 4.2 - level * 0.04);
+            // Time: fair early, tightening steadily, never below 2s per pair.
+            double perPair = Math.Max(2.0, 3.8 - level * 0.05);
             if (spec.Shift != ShiftMode.None) perPair += 0.4;
             spec.Seconds = (int)Math.Round(tiles / 2.0 * perPair + 20);
             return spec;

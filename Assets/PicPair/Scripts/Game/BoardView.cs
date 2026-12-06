@@ -148,8 +148,8 @@ namespace PicPair.Game
             Haptics.Error();
             first.SetSelected(false);
             selected = null;
+            t.SetSelected(false);
             Mismatched?.Invoke();
-            Select(t);
         }
 
         private void Select(TileView t)

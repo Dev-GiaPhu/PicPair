@@ -55,8 +55,12 @@ namespace PicPair.UI
                 x += widths[i];
                 letters.Add(made[i].rectTransform);
             }
-            var tag = UIKit.LocText(Root, "tagline", 44, Color.white, Art.SoftMaterial);
-            tag.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 100), new Vector2(1200, 70));
+            // Tagline on its own plate so it never sits on the patterned background.
+            var tagPlate = UIKit.Img(Root, Art.Ui("pill_dark"), "TagPlate", true);
+            tagPlate.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 100), new Vector2(1060, 80));
+            var tag = UIKit.LocText(tagPlate.transform, "tagline", 42, Color.white, Art.SoftMaterial);
+            tag.rectTransform.Stretch(40, 40, 0, 4);
+            tag.textWrappingMode = TextWrappingModes.NoWrap;
 
             // Buttons
             var play = UIKit.Button(Root, "green", "play", "play", new Vector2(560, 180), () =>
@@ -78,6 +82,8 @@ namespace PicPair.UI
             ((RectTransform)photos.transform).Place(new Vector2(0.5f, 0.5f), new Vector2(110, 0), new Vector2(440, 130));
             var settings = UIKit.IconButton(row, "orange", "gear", 130, () => Dialog.Create<SettingsDialog>());
             ((RectTransform)settings.transform).Place(new Vector2(0.5f, 0.5f), new Vector2(460, 0), new Vector2(130, 136));
+            var board = UIKit.IconButton(Root, "yellow", "trophy", 116, () => Dialog.Create<LeaderboardDialog>());
+            ((RectTransform)board.transform).Place(new Vector2(1, 1), new Vector2(-40, -36), new Vector2(116, 122), new Vector2(1, 1));
 
             // Progress pill
             var pill = UIKit.Img(Root, Art.Ui("pill_dark"), "Progress", true).rectTransform;

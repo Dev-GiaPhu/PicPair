@@ -184,11 +184,78 @@ namespace PicPair.EditorTools
 
         public void Fill(Sdf sdf, Color c, float soft = 0f) => Fill(sdf, Solid(c), soft);
 
-        /// <summary>Outline (ink) then fill: the classic sticker look.</summary>
+        /// <summary>Outline (ink) then fill: the classic sticker look. In Relief mode the part also gets a
+        /// soft contact shadow, a thin outline in a darker shade of its own colour and a rounded height
+        /// profile that is lit in 3D when the raster is saved.</summary>
         public void Part(Sdf sdf, Paint paint, float outline = 6f, Color? ink = null)
         {
-            if (outline > 0) Fill(Grow(sdf, outline), ink ?? Ink);
+            if (!Relief)
+            {
+                if (outline > 0) Fill(Grow(sdf, outline), ink ?? Ink);
+                Fill(sdf, paint);
+                return;
+            }
+            float ow = outline > 0 ? Mathf.Max(2f, outline * ReliefOutline) : 0f;
+            Fill(Offset(Grow(sdf, ow), 0, 5), new Color(0.02f, 0.02f, 0.1f, 0.22f), 7f);
+            if (ow > 0) Fill(Grow(sdf, ow), (x, y) => { var c = paint(x, y); return new Color(c.r * ReliefInk, c.g * ReliefInk * 0.95f, c.b * Mathf.Min(1f, ReliefInk * 1.12f), c.a); });
+            Raise(Grow(sdf, ow), ReliefRadius);
             Fill(sdf, paint);
+        }
+
+        // ------------------------------------------------------------ relief (pseudo 3D lighting)
+
+        /// <summary>When true, Part() builds a height map that Save() lights like a soft plastic/clay toy.</summary>
+        public bool Relief;
+        public float ReliefRadius = 26f, ReliefOutline = 0.5f, ReliefInk = 0.45f, Gloss = 0.7f, SpecPower = 40f, Ambient = 0.56f;
+        private float[] height;
+
+        /// <summary>Adds a rounded bump shaped like the SDF to the height map.</summary>
+        public void Raise(Sdf sdf, float radius, float onTop = 0.4f)
+        {
+            if (height == null) height = new float[W * H];
+            float inv = 1f / Zoom, hw = W * 0.5f, hh = H * 0.5f, rad = radius * Zoom;
+            for (int y = 0; y < H; y++)
+            {
+                float fy = (y + 0.5f - hh) * inv + hh;
+                for (int x = 0; x < W; x++)
+                {
+                    float fx = (x + 0.5f - hw) * inv + hw;
+                    float d = sdf(fx, fy) * Zoom;
+                    if (d >= 0.5f) continue;
+                    float cov = Mathf.Clamp01(0.5f - d);
+                    float t = Mathf.Clamp01(-d / rad), u = 1f - t;
+                    float dome = Mathf.Sqrt(Mathf.Max(0f, 1f - u * u)) * rad;
+                    int i = y * W + x;
+                    float target = height[i] * onTop + dome + 0.01f;
+                    height[i] = Mathf.Lerp(height[i], target, cov);
+                }
+            }
+        }
+
+        private void LightRelief()
+        {
+            if (height == null) return;
+            var l = new Vector3(-0.45f, -0.65f, 0.85f).normalized;
+            var hv = (l + Vector3.forward).normalized;
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++)
+                {
+                    int i = y * W + x;
+                    if (height[i] <= 0f || px[i].a <= 0f) continue;
+                    float hl = height[y * W + Mathf.Max(0, x - 1)], hr = height[y * W + Mathf.Min(W - 1, x + 1)];
+                    float hu = height[Mathf.Max(0, y - 1) * W + x], hd = height[Mathf.Min(H - 1, y + 1) * W + x];
+                    var n = new Vector3(-(hr - hl) * 0.5f, -(hd - hu) * 0.5f, 1f).normalized;
+                    float diff = Mathf.Max(0f, Vector3.Dot(n, l));
+                    float spec = Mathf.Pow(Mathf.Max(0f, Vector3.Dot(n, hv)), SpecPower) * Gloss;
+                    float rim = Mathf.Pow(1f - n.z, 3f) * 0.35f * Mathf.Max(0f, n.y); // warm bounce from below
+                    float k = Ambient + 0.65f * diff;
+                    var c = px[i];
+                    px[i] = new Color(
+                        Mathf.Clamp01(c.r * k + spec + rim * 0.6f),
+                        Mathf.Clamp01(c.g * k + spec + rim * 0.5f),
+                        Mathf.Clamp01(c.b * k + spec + rim * 0.4f),
+                        c.a);
+                }
         }
 
         public void Part(Sdf sdf, Color c, float outline = 6f) => Part(sdf, Solid(c), outline);
@@ -202,6 +269,7 @@ namespace PicPair.EditorTools
         /// <summary>Glossy highlight: white crescent clipped to the shape.</summary>
         public void Shine(Sdf shape, float cx, float cy, float rx, float ry, float alpha = 0.55f, float rotDeg = -25f)
         {
+            if (Relief) return; // the 3D lighting makes its own highlights
             var spot = Rotate(Ellipse(cx, cy, rx, ry), cx, cy, rotDeg);
             Fill(Intersect(spot, Grow(shape, -2f)), new Color(1, 1, 1, alpha));
         }
@@ -221,6 +289,7 @@ namespace PicPair.EditorTools
 
         public void Save(string assetPath)
         {
+            if (Relief) LightRelief();
             var tex = new Texture2D(W, H, TextureFormat.RGBA32, false);
             var flipped = new Color[px.Length];
             for (int y = 0; y < H; y++)

@@ -79,8 +79,10 @@ namespace PicPair.UI
             sr.vertical = true;
             sr.scrollSensitivity = 40;
 
-            emptyText = UIKit.LocText(view, "photos_empty", 44, Color.white, Art.SoftMaterial);
-            emptyText.rectTransform.Stretch(40, 40, 40, 40);
+            var emptyPlate = UIKit.Img(view, Art.Ui("pill_dark"), "EmptyPlate", true);
+            emptyPlate.rectTransform.Place(new Vector2(0.5f, 0.6f), Vector2.zero, new Vector2(900, 120));
+            emptyText = UIKit.LocText(emptyPlate.transform, "photos_empty", 40, Color.white, Art.SoftMaterial);
+            emptyText.rectTransform.Stretch(40, 40, 0, 4);
         }
 
         protected override void OnShown()
@@ -96,7 +98,7 @@ namespace PicPair.UI
             for (int i = grid.childCount - 1; i >= 0; i--) Destroy(grid.GetChild(i).gameObject);
             var photos = App.I.Photos.Photos;
             countText.text = Loc.T("photos_count", photos.Count, PhotoStore.MaxPhotos);
-            emptyText.gameObject.SetActive(photos.Count == 0);
+            emptyText.transform.parent.gameObject.SetActive(photos.Count == 0);
             for (int i = photos.Count - 1; i >= 0; i--) AddCell(photos[i], photos.Count - 1 - i);
         }
 

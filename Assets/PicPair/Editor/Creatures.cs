@@ -17,6 +17,7 @@ namespace PicPair.EditorTools
         public enum Eyes { Big, Sparkle, Happy, Sleepy, Dot }
         public enum Mouth { Smile, Cat, Open, Fang, Tiny, Beak }
         public enum Pattern { None, Spots, Stripes, Mask }
+        public enum Accessory { None, TopHat, Beanie, Bow, Collar, Cap }
 
         public sealed class Spec
         {
@@ -29,6 +30,7 @@ namespace PicPair.EditorTools
             public Eyes Eyes;
             public Mouth Mouth;
             public Pattern Pattern;
+            public Accessory Accessory;
         }
 
         public static readonly List<Spec> All = new List<Spec>
@@ -65,6 +67,17 @@ namespace PicPair.EditorTools
             new Spec { Id = "honeycub", Body = "FFB020", Belly = "FFE9A8", Shape = Shape.Round, Ears = Ears.Round, EarInner = "FFE08A", Top = Top.Tuft, Accent = "FFD45E", Eyes = Eyes.Dot, Mouth = Mouth.Smile },
         };
 
+        static Creatures()
+        {
+            var acc = new Dictionary<string, Accessory>
+            {
+                ["puffbo"] = Accessory.TopHat, ["shelly"] = Accessory.Beanie, ["wispy"] = Accessory.Bow, ["starly"] = Accessory.Bow,
+                ["jellyb"] = Accessory.Cap, ["snowpup"] = Accessory.Collar, ["dusky"] = Accessory.Collar, ["mochi"] = Accessory.Collar,
+                ["blazecat"] = Accessory.Collar, ["zippit"] = Accessory.Cap, ["sunbo"] = Accessory.Collar, ["splashpup"] = Accessory.Beanie,
+            };
+            foreach (var s in All) if (acc.TryGetValue(s.Id, out var a)) s.Accessory = a;
+        }
+
         private const float Cx = 128f, Cy = 150f;
 
         public static void GenerateAll(string folder)
@@ -78,7 +91,7 @@ namespace PicPair.EditorTools
 
         public static Raster Draw(Spec s)
         {
-            var r = new Raster(256, 256) { Zoom = 0.8f };
+            var r = new Raster(256, 256) { Zoom = 0.8f, Relief = true, ReliefRadius = 58f, ReliefInk = 0.58f, Gloss = 0.32f, SpecPower = 22f, Ambient = 0.6f };
             var body = Hex(s.Body);
             var accent = Hex(s.Accent);
             var bodyS = BodyShape(s.Shape);
@@ -93,8 +106,10 @@ namespace PicPair.EditorTools
             if (!string.IsNullOrEmpty(s.Belly))
                 r.Fill(Intersect(Ellipse(Cx, Cy + 44, 52, 40), Grow(bodyS, -1)), Lit(Hex(s.Belly), Cx, Cy + 44, 50, 0.6f));
             DrawPattern(r, s, bodyS, body, accent);
+            DrawStitch(r, s, bodyS, body);
             DrawTop(r, s, body, accent);
             DrawFace(r, s);
+            DrawAccessory(r, s, bodyS);
             r.Shine(bodyS, Cx - 44, Cy - 46, 24, 11, 0.55f, -30f);
             if (s.Back == Back.Bubbles)
             {
@@ -400,6 +415,67 @@ namespace PicPair.EditorTools
                 case Mouth.Beak:
                     r.Part(Grow(Poly(Cx - 16, my - 10, Cx + 16, my - 10, Cx, my + 8), 4), Lit(Hex("FFA24C"), Cx, my, 16), 5);
                     break;
+            }
+        }
+        /// <summary>Plush-toy seam: a dashed stitch down the belly.</summary>
+        private static void DrawStitch(Raster r, Spec s, Sdf bodyS, Color body)
+        {
+            if (s.Shape == Shape.Cloud || s.Shape == Shape.StarBody || s.Back == Back.Shell) return;
+            float y0 = (s.Shape == Shape.Wide ? Cy + 8 : (s.Shape == Shape.Ghost ? Cy - 18 : (s.Shape == Shape.Drop ? Cy + 12 : Cy - 2))) + 48;
+            Sdf seam = (x, y) =>
+            {
+                float line = Mathf.Abs(x - Cx) - 2.6f;
+                float dash = Mathf.Abs(Mathf.Repeat(y - y0, 15f) - 7.5f) - 4.5f;
+                return Mathf.Max(Mathf.Max(line, dash), y0 - y);
+            };
+            r.Fill(Intersect(seam, Grow(bodyS, -12)), WithA(Darken(body, 0.35f), 0.85f));
+        }
+
+        private static void DrawAccessory(Raster r, Spec s, Sdf bodyS)
+        {
+            float topY = s.Shape == Shape.Wide ? Cy - 52 : (s.Shape == Shape.Egg ? Cy - 80 : Cy - 76);
+            if (s.Shape == Shape.Ghost) topY = Cy - 92;
+            if (s.Shape == Shape.StarBody) topY = Cy - 70;
+            switch (s.Accessory)
+            {
+                case Accessory.TopHat:
+                    r.Part(RoundRect(Cx, topY + 6, 56, 9, 8), Hex("33384F"), 6);
+                    r.Part(RoundRect(Cx, topY - 30, 36, 36, 8), Hex("3B415C"), 6);
+                    r.Fill(RoundRect(Cx, topY - 4, 36, 7, 2), Hex("E8504A"));
+                    break;
+                case Accessory.Beanie:
+                {
+                    var dome = Intersect(Circle(Cx, topY + 30, 62), (x, y) => y - (topY + 22));
+                    r.Part(dome, Hex("FF6F61"), 6);
+                    r.Part(RoundRect(Cx, topY + 22, 64, 11, 10), Hex("FFD1C7"), 6);
+                    r.Part(Circle(Cx, topY - 36, 13), Hex("FFF1E8"), 6);
+                    break;
+                }
+                case Accessory.Cap:
+                {
+                    var crown = Intersect(Circle(Cx, topY + 26, 56), (x, y) => y - (topY + 22));
+                    r.Part(crown, Hex("4C8DF6"), 6);
+                    r.Part(RoundRect(Cx + 48, topY + 20, 34, 8, 8), Hex("2F6AD0"), 6);
+                    r.Fill(Circle(Cx, topY - 28, 6), Hex("FFD84D"));
+                    break;
+                }
+                case Accessory.Bow:
+                {
+                    float bx = Cx + 46, by = topY + 18;
+                    var wings = Union(Grow(Poly(bx, by, bx - 32, by - 20, bx - 32, by + 20), 5), Grow(Poly(bx, by, bx + 32, by - 20, bx + 32, by + 20), 5));
+                    r.Part(wings, Hex("FF7BAC"), 6);
+                    r.Part(Circle(bx, by, 10), Hex("FF4F8B"), 5);
+                    break;
+                }
+                case Accessory.Collar:
+                {
+                    float cy = s.Shape == Shape.Wide ? Cy + 42 : Cy + 50;
+                    var band = Intersect(Subtract(Ellipse(Cx, cy - 22, 90, 40), Ellipse(Cx, cy - 32, 92, 40)), Grow(bodyS, -2));
+                    r.Fill(band, Hex("E8504A"));
+                    r.Part(Circle(Cx, cy + 14, 11), Hex("FFC83D"), 5);
+                    r.Fill(RoundRect(Cx, cy + 18, 6, 2, 1), Hex("8A5A00"));
+                    break;
+                }
             }
         }
     }

@@ -68,7 +68,7 @@ namespace PicPair.UI
             AudioFx.RefreshMusic();
             BuildUi();
 
-            if (Arg("-picpair-shots") is string shots) StartCoroutine(Screenshots(shots));
+            if (Arg("-picpair-shots") is string shots) { Application.runInBackground = true; touring = true; StartCoroutine(Screenshots(shots)); }
         }
 
         private GameObject canvasGo;
@@ -184,6 +184,15 @@ namespace PicPair.UI
             ScreenCapture.CaptureScreenshot(P("12_win"));
             yield return wait;
             CloseAllDialogs();
+            if (!quick)
+            {
+                yield return new WaitForSecondsRealtime(0.5f);
+                Dialog.Create<LeaderboardDialog>();
+                yield return wait;
+                ScreenCapture.CaptureScreenshot(P("15_leaderboard"));
+                yield return wait;
+                CloseAllDialogs();
+            }
             if (!quick)
             {
                 Show(PhotosPage);
@@ -339,9 +348,11 @@ namespace PicPair.UI
             d.Setup(message, onYes);
         }
 
+        private bool touring;
+
         private void OnApplicationPause(bool paused)
         {
-            if (paused) { SaveSystem.Save(); Game?.AutoPause(); }
+            if (paused && !touring) { SaveSystem.Save(); Game?.AutoPause(); }
         }
 
         private void OnApplicationQuit() => SaveSystem.Save();

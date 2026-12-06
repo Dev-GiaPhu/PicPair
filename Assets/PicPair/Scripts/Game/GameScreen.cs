@@ -111,9 +111,11 @@ namespace PicPair.Game
             board.Mismatched += () => { combo = 0; mismatches++; UpdateHud(); };
             board.Cleared += OnCleared;
 
-            loadingText = UIKit.LocText(Root, "generating", 50, Color.white, Art.SoftMaterial);
-            loadingText.rectTransform.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900, 100));
-            loadingText.gameObject.SetActive(false);
+            var loadPlate = UIKit.Img(Root, Art.Ui("pill_dark"), "LoadingPlate", true);
+            loadPlate.rectTransform.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(700, 110));
+            loadingText = UIKit.LocText(loadPlate.transform, "generating", 46, Color.white, Art.SoftMaterial);
+            loadingText.rectTransform.Stretch(30, 30, 0, 4);
+            loadingText.transform.parent.gameObject.SetActive(false);
         }
 
         // ------------------------------------------------------------ level flow
@@ -137,7 +139,7 @@ namespace PicPair.Game
             shuffles = StartShuffles;
             freezes = StartFreezes;
             freezeLeft = 0;
-            loadingText.gameObject.SetActive(true);
+            loadingText.transform.parent.gameObject.SetActive(true);
             loadingText.transform.localScale = Vector3.one;
 
             var (pictures, photoFlags) = BuildPicturePool(out int maxTypes);
@@ -145,7 +147,7 @@ namespace PicPair.Game
             var task = Task.Run(() => LevelGenerator.Generate(spec));
             while (!task.IsCompleted) yield return null;
             if (token != buildToken) yield break;
-            loadingText.gameObject.SetActive(false);
+            loadingText.transform.parent.gameObject.SetActive(false);
             if (task.IsFaulted)
             {
                 Debug.LogException(task.Exception);
@@ -366,7 +368,7 @@ namespace PicPair.Game
             int stars = frac >= 0.5f ? 3 : frac >= 0.25f ? 2 : 1;
             score += Mathf.RoundToInt(timeLeft) * 10;
             var data = SaveSystem.Data;
-            data.Record(level, stars, score);
+            int rank = data.Record(level, stars, score);
             SaveSystem.Save();
 
             AudioFx.Play(Sfx.Win);
@@ -379,7 +381,7 @@ namespace PicPair.Game
                 d.SetupWin(level, stars, score, best,
                     () => StartLevel(level + 1),
                     () => StartLevel(level),
-                    () => App.I.Show(App.I.Levels));
+                    () => App.I.Show(App.I.Levels), rank);
             });
         }
 
@@ -532,15 +534,14 @@ namespace PicPair.Game
             var card = b.gameObject.AddComponent<PowerCard>();
             card.button = b;
             var circle = UIKit.Img(b.Visual, Art.Ui("circle"), "Circle", false, color);
-            circle.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 28), new Vector2(100, 100));
+            circle.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 36), new Vector2(92, 92));
             var ic = UIKit.Img(circle.transform, Art.Icon(icon), "Icon");
             ic.rectTransform.Stretch(14, 14, 12, 16);
-            var label = UIKit.LocText(b.Visual, labelKey, 28, UIKit.Ink);
-            label.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 52), new Vector2(124, 40));
-            label.textWrappingMode = TextWrappingModes.NoWrap;
-            label.enableAutoSizing = true;
-            label.fontSizeMin = 18;
-            label.fontSizeMax = 28;
+            var label = UIKit.LocText(b.Visual, labelKey, 26, UIKit.Ink);
+            label.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 58), new Vector2(136, 62));
+            label.lineSpacing = -18f;
+            label.fontSizeMin = 17;
+            label.fontSizeMax = 26;
             card.badge = UIKit.Img(b.Visual, Art.Ui("circle"), "Badge", false, UIKit.Coral);
             card.badge.rectTransform.Place(new Vector2(1, 1), new Vector2(-14, -10), new Vector2(64, 64));
             card.count = UIKit.Text(card.badge.transform, "0", 40, Color.white, Art.SoftMaterial);

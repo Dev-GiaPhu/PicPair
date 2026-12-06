@@ -36,6 +36,7 @@ namespace PicPair.EditorTools
             public Color RibbonTop, RibbonBottom, RibbonTail;
             public Color Bg, Pat1, Pat2;
             public int Pattern;               // 0 candy, 1 leaves, 2 hearts, 3 neon, 4 doodles
+            public bool Relief;               // soft 3D lighting (toy styles)
             public string Dir => Id == "candy" ? Root : Root + "themes/" + Id + "/";
         }
 
@@ -62,6 +63,9 @@ namespace PicPair.EditorTools
             AssetDatabase.Refresh();
             Debug.Log("[PicPair] Art generated.");
         }
+
+        /// <summary>Batch: only the creatures (fast preview).</summary>
+        public static void BatchCreatures() => Creatures.GenerateAll(Root + "creatures/");
 
         /// <summary>Only the style sprites (fast; used when tweaking styles).</summary>
         [MenuItem("PicPair/Generate Styles + Icons")]
@@ -94,7 +98,7 @@ namespace PicPair.EditorTools
                 },
                 PanelTop = Hex("FFF8E8"), PanelBottom = Hex("F3E3C3"), PanelSide = Hex("D2AE7C"),
                 Panel2Top = Hex("4FA7F0"), Panel2Bottom = Hex("3A86DA"), Panel2Side = Hex("2A5DA8"),
-                PillDark = new Color(0.09f, 0.12f, 0.28f, 0.72f), BarBg = Hex("1E2A55"),
+                PillDark = new Color(0.09f, 0.12f, 0.28f, 0.9f), BarBg = Hex("1E2A55"),
                 CardTop = Hex("FFFFFF"), CardSide = Hex("C9C3DA"),
                 NodeTop = Hex("FFFFFF"), NodeBottom = Hex("E9E4F5"), NodeSide = Hex("C9C3DA"),
                 StarEmptyTop = Hex("3B4775"), StarEmptyBottom = Hex("2B3560"),
@@ -114,7 +118,7 @@ namespace PicPair.EditorTools
                 },
                 PanelTop = Hex("FBF0D6"), PanelBottom = Hex("F0DBAE"), PanelSide = Hex("B98A52"),
                 Panel2Top = Hex("6DB650"), Panel2Bottom = Hex("4F9A3C"), Panel2Side = Hex("2F6B25"),
-                PillDark = new Color(0.10f, 0.18f, 0.07f, 0.72f), BarBg = Hex("1F3A1C"),
+                PillDark = new Color(0.10f, 0.18f, 0.07f, 0.9f), BarBg = Hex("1F3A1C"),
                 CardTop = Hex("FFF4DD"), CardSide = Hex("CDB48A"),
                 NodeTop = Hex("FFF6E2"), NodeBottom = Hex("F0DBAE"), NodeSide = Hex("B98A52"),
                 StarEmptyTop = Hex("2E5A2C"), StarEmptyBottom = Hex("244A22"),
@@ -133,7 +137,7 @@ namespace PicPair.EditorTools
                 },
                 PanelTop = Hex("FFFFFF"), PanelBottom = Hex("FFF2F8"), PanelSide = Hex("E6C9DD"),
                 Panel2Top = Hex("B9A6F2"), Panel2Bottom = Hex("9C88E2"), Panel2Side = Hex("7A66C2"),
-                PillDark = new Color(0.30f, 0.20f, 0.48f, 0.62f), BarBg = Hex("6A57A8"),
+                PillDark = new Color(0.30f, 0.20f, 0.48f, 0.9f), BarBg = Hex("6A57A8"),
                 CardTop = Hex("FFFFFF"), CardSide = Hex("E6C9DD"),
                 NodeTop = Hex("FFFFFF"), NodeBottom = Hex("FBEAF3"), NodeSide = Hex("E6C9DD"),
                 StarEmptyTop = Hex("8371C4"), StarEmptyBottom = Hex("7462B5"),
@@ -154,7 +158,7 @@ namespace PicPair.EditorTools
                 },
                 PanelTop = Hex("272B5E"), PanelBottom = Hex("1C1F4A"), PanelSide = Hex("0F1130"),
                 Panel2Top = Hex("3A1F6E"), Panel2Bottom = Hex("2A1652"), Panel2Side = Hex("160A30"),
-                PillDark = new Color(0.02f, 0.02f, 0.10f, 0.78f), BarBg = Hex("0B0B26"),
+                PillDark = new Color(0.02f, 0.02f, 0.10f, 0.9f), BarBg = Hex("0B0B26"),
                 CardTop = Hex("2E3170"), CardSide = Hex("16183F"),
                 NodeTop = Hex("3A3E86"), NodeBottom = Hex("23265A"), NodeSide = Hex("121334"),
                 StarEmptyTop = Hex("2A2D5E"), StarEmptyBottom = Hex("1E2048"),
@@ -174,7 +178,7 @@ namespace PicPair.EditorTools
                 },
                 PanelTop = Hex("FFFDF6"), PanelBottom = Hex("FFFDF6"), PanelSide = Hex("D8CEBD"),
                 Panel2Top = Hex("6AAEE6"), Panel2Bottom = Hex("6AAEE6"), Panel2Side = Hex("3F7FB8"),
-                PillDark = new Color(0.20f, 0.15f, 0.10f, 0.62f), BarBg = Hex("5A4330"),
+                PillDark = new Color(0.20f, 0.15f, 0.10f, 0.9f), BarBg = Hex("5A4330"),
                 CardTop = Hex("FFFDF6"), CardSide = Hex("D8CEBD"),
                 NodeTop = Hex("FFFDF6"), NodeBottom = Hex("FFFDF6"), NodeSide = Hex("D8CEBD"),
                 StarEmptyTop = Hex("8E6B48"), StarEmptyBottom = Hex("7D5D3D"),
@@ -182,6 +186,16 @@ namespace PicPair.EditorTools
                 Bg = Hex("B98D60"), Pat1 = Hex("A87D52"), Pat2 = Hex("C79C70"), Pattern = 4,
             },
         };
+
+        private static Raster NewR(int w, int h) => new Raster(w, h)
+        {
+            Relief = S.Relief, Gloss = S.Gloss * 0.6f, SpecPower = 22f, Ambient = 0.64f, ReliefInk = 0.62f, ReliefRadius = 20f,
+        };
+
+        private static void Lift(Raster r, Sdf shape, float radius)
+        {
+            if (r.Relief) r.Raise(shape, radius);
+        }
 
         private static Paint Grad(Color top, Color bottom, float y0, float y1) =>
             S.Gradient ? VGrad(top, bottom, y0, y1) : Solid(top);
@@ -219,7 +233,7 @@ namespace PicPair.EditorTools
 
         private static void DrawTile(string name, Color top, Color bottom, Color side, bool decor)
         {
-            var r = new Raster(TW, TH);
+            var r = NewR(TW, TH);
             float cx = TW / 2f, cy = 112f;
             var faceS = RoundRect(cx, cy, Face, Face, Rad);
             var sideS = RoundRect(cx, cy + Depth, Face, Face, Rad);
@@ -227,6 +241,7 @@ namespace PicPair.EditorTools
             r.Part(sideS, Grad(side, Darken(side, 0.25f), cy, cy + Face + Depth), S.TileOutline);
             r.Fill(Grow(faceS, S.TileOutline), S.Ink);
             r.Fill(faceS, Grad(top, bottom, cy - Face, cy + Face));
+            Lift(r, sideS, 10); Lift(r, faceS, 22);
             if (decor) S.TileDecor?.Invoke(r, faceS, cx, cy);
             // bevel highlight along the top edge
             if (S.Gloss > 0)
@@ -270,7 +285,7 @@ namespace PicPair.EditorTools
 
         private static void DrawStone()
         {
-            var r = new Raster(TW, TH);
+            var r = NewR(TW, TH);
             float cx = TW / 2f, cy = 112f;
             var faceS = RoundRect(cx, cy, Face, Face, Rad + 8);
             var sideS = RoundRect(cx, cy + Depth, Face, Face, Rad + 8);
@@ -347,12 +362,13 @@ namespace PicPair.EditorTools
             ringR.Fill(Subtract(Circle(64, 64, 60), Circle(64, 64, 48)), Color.white);
             ringR.Save(S.Dir + "ui/ring.png");
 
-            var nodeR = new Raster(160, 176);
+            var nodeR = NewR(160, 176);
             var node = Circle(80, 76, 64);
             ShadowOrHalo(nodeR, Offset(node, 0, 12), 6, 8, 0.35f);
             nodeR.Part(Offset(node, 0, 14), S.NodeSide, S.Outline);
             nodeR.Fill(Grow(node, S.Outline), S.Ink);
             nodeR.Fill(node, Grad(S.NodeTop, S.NodeBottom, 12, 140));
+            Lift(nodeR, node, 30);
             if (S.Halo is Color halo) nodeR.Fill(Subtract(Grow(node, -6), Grow(node, -10)), WithA(halo, 0.9f));
             if (S.Gloss > 0) nodeR.Shine(node, 56, 40, 24, 10, 0.8f * S.Gloss, -25);
             nodeR.Save(S.Dir + "ui/level_node.png");
@@ -365,7 +381,7 @@ namespace PicPair.EditorTools
             var trk = RoundRect(88, 46, 80, 38, 38);
             tb.Part(trk, Color.white, S.Outline);
             tb.Save(S.Dir + "ui/toggle_track.png");
-            var knob = new Raster(96, 104);
+            var knob = NewR(96, 104);
             var kc = Circle(48, 46, 34);
             knob.Shadow(kc, 6, 6, 0.35f);
             knob.Part(kc, Grad(Hex("FFFFFF"), Hex("E2DDF0"), 10, 80), S.Outline);
@@ -373,7 +389,7 @@ namespace PicPair.EditorTools
             knob.Save(S.Dir + "ui/toggle_knob.png");
 
             // ribbon title
-            var rib = new Raster(512, 160);
+            var rib = NewR(512, 160);
             var tailL = Poly(60, 50, 120, 50, 120, 130, 60, 130, 84, 90);
             var tailR = Poly(452, 50, 392, 50, 392, 130, 452, 130, 428, 90);
             rib.Part(tailL, S.RibbonTail, S.Outline);
@@ -388,7 +404,7 @@ namespace PicPair.EditorTools
         private static void Button(string name, Color top, Color side)
         {
             const int w = 160, h = 168;
-            var r = new Raster(w, h);
+            var r = NewR(w, h);
             var face = RoundRect(80, 72, 70, 62, 34);
             var under = Offset(face, 0, 16);
             if (S.Halo != null) r.Fill(Grow(Union(face, under), 4), WithA(top, 0.5f), 9f);
@@ -396,6 +412,7 @@ namespace PicPair.EditorTools
             r.Part(under, side, S.Outline);
             r.Fill(Grow(face, S.Outline), S.Ink);
             r.Fill(face, Grad(Lighten(top, 0.12f), top, 10, 134));
+            Lift(r, under, 10); Lift(r, face, 18);
             if (S.Gloss > 0)
             {
                 r.Fill(Subtract(Grow(face, -5), Offset(Grow(face, -5), 0, 8)), new Color(1, 1, 1, 0.65f * S.Gloss));
@@ -407,13 +424,14 @@ namespace PicPair.EditorTools
         private static void Panel(string name, Color top, Color bottom, Color side)
         {
             const int s = 200;
-            var r = new Raster(s, s + 20);
+            var r = NewR(s, s + 20);
             var face = RoundRect(100, 96, 88, 84, 44);
             var under = Offset(face, 0, 14);
             ShadowOrHalo(r, Union(face, under), 10, 10, 0.35f);
             r.Part(under, side, S.Outline);
             r.Fill(Grow(face, S.Outline), S.Ink);
             r.Fill(face, Grad(top, bottom, 12, 180));
+            Lift(r, under, 10); Lift(r, face, 24);
             S.PanelDecor?.Invoke(r, face);
             if (S.Gloss > 0) r.Fill(Subtract(Grow(face, -6), Offset(Grow(face, -6), 0, 8)), new Color(1, 1, 1, 0.7f * S.Gloss));
             r.Save(S.Dir + "ui/" + name + ".png");
@@ -421,13 +439,14 @@ namespace PicPair.EditorTools
 
         private static void Card(string name, Color top, Color side)
         {
-            var r = new Raster(160, 176);
+            var r = NewR(160, 176);
             var face = RoundRect(80, 76, 66, 66, 28);
             var under = Offset(face, 0, 14);
             ShadowOrHalo(r, Union(face, under), 8, 8, 0.3f);
             r.Part(under, side, S.Outline);
             r.Fill(Grow(face, S.Outline), S.Ink);
             r.Fill(face, top);
+            Lift(r, under, 10); Lift(r, face, 18);
             r.Save(S.Dir + "ui/" + name + ".png");
         }
 
@@ -450,13 +469,27 @@ namespace PicPair.EditorTools
 
         private static void StarSprite(string name, Color top, Color bottom)
         {
-            var r = new Raster(160, 160);
+            var r = NewR(160, 160);
             var rounded = Grow(Star(80, 84, 62, 30, 5), 6);
             r.Shadow(rounded, 6, 6, 0.3f);
             r.Fill(Grow(rounded, S.Outline), S.Ink);
             r.Fill(rounded, Grad(Lighten(top, 0.2f), bottom, 20, 150));
+            Lift(r, rounded, 20);
             if (S.Gloss > 0) r.Shine(rounded, 62, 60, 16, 8, 0.7f);
             r.Save(S.Dir + "ui/" + name + ".png");
+        }
+
+        /// <summary>Soft 3D cloud-shaped plate that sits behind the PicPair logo on the menu.</summary>
+        private static void LogoPlate()
+        {
+            var r = new Raster(1024, 400) { Relief = true, ReliefRadius = 60f, Gloss = 0.45f, SpecPower = 18f, Ambient = 0.66f, ReliefInk = 0.7f };
+            var bumps = new Sdf[7];
+            for (int i = 0; i < bumps.Length; i++) bumps[i] = Circle(152 + i * 120, 112 + (i % 2) * 14, 74 - (i % 2) * 8);
+            var plate = SmoothUnion(RoundRect(512, 214, 450, 120, 110), Union(bumps), 34);
+            r.Fill(Offset(plate, 0, 18), new Color(0.05f, 0.04f, 0.2f, 0.3f), 16);
+            r.Part(plate, VGrad(Hex("FFFFFF"), Hex("FFE6F1"), 40, 340), 8);
+            r.Fill(Subtract(Grow(plate, -16), Grow(plate, -22)), Hex("FFC2DA", 0.9f));
+            r.Save(Root + "ui/logo_plate.png");
         }
 
         // ================================================================ icons
@@ -601,7 +634,7 @@ namespace PicPair.EditorTools
         private static void Background()
         {
             const int s = 512;
-            var r = new Raster(s, s);
+            var r = NewR(s, s);
             r.Fill((x, y) => -10, S.Bg);
             var rng = new System.Random(42);
             int count = S.Pattern == 3 ? 34 : 26;
@@ -618,6 +651,7 @@ namespace PicPair.EditorTools
                         float px = x + ox * s, py = y + oy * s;
                         if (px < -80 || px > s + 80 || py < -80 || py > s + 80) continue;
                         r.Fill(PatternShape(kind, px, py, rot, size), col);
+                        Lift(r, PatternShape(kind, px, py, rot, size), 9);
                     }
             }
             r.Save(S.Dir + "ui/bg_pattern.png");
@@ -650,6 +684,22 @@ namespace PicPair.EditorTools
                         1 => Rotate(Union(RoundRect(px, py, 14, 3, 2), RoundRect(px, py, 3, 14, 2)), px, py, rot),
                         2 => Star(px, py, 14, 4, 4, rot),
                         _ => Rotate(Subtract(RoundRect(px, py, 14, 14, 3), RoundRect(px, py, 9, 9, 1)), px, py, rot),
+                    };
+                case 5: // toy: clouds, balls, little stars
+                    return kind switch
+                    {
+                        0 => Union(Circle(px - 16, py, 14), Circle(px + 2, py - 8, 18), Circle(px + 20, py, 13), RoundRect(px + 2, py + 6, 32, 8, 8)),
+                        1 => Circle(px, py, size * 0.9f),
+                        2 => Grow(Star(px, py, 14, 7, 5, rot), 3),
+                        _ => Circle(px, py, size * 0.5f),
+                    };
+                case 6: // candyland: wrapped candies, lollipops, hearts
+                    return kind switch
+                    {
+                        0 => Rotate(Union(Ellipse(px, py, 15, 11), Grow(Poly(px - 14, py, px - 28, py - 10, px - 28, py + 10), 2), Grow(Poly(px + 14, py, px + 28, py - 10, px + 28, py + 10), 2)), px, py, rot),
+                        1 => Union(Circle(px, py - 10, 14), RoundRect(px, py + 16, 2.5f, 14, 2)),
+                        2 => Grow(Union(Circle(px - 7, py - 3, 8), Circle(px + 7, py - 3, 8), Poly(px - 14, py, px + 14, py, px, py + 15)), 1),
+                        _ => Circle(px, py, size * 0.6f),
                     };
                 case 4: // paper doodles: swirls, crosses, outlined stars
                     return kind switch
