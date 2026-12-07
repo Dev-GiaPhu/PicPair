@@ -340,6 +340,8 @@ namespace PicPair.UI
             }
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = Art.Theme.Background;
+            // Without a listener nothing is heard at all (the scene camera has none).
+            if (FindFirstObjectByType<AudioListener>() == null) cam.gameObject.AddComponent<AudioListener>();
         }
 
         private static void EnsureEventSystem()
