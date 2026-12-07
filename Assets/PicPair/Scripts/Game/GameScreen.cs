@@ -312,8 +312,10 @@ namespace PicPair.Game
             if (ending) return;
             ending = true;
             running = false;
-            float frac = timeTotal > 0 ? timeLeft / timeTotal : 0;
-            int stars = frac >= 0.5f ? 3 : frac >= 0.25f ? 2 : 1;
+            // Stars reward clean play, not speed (the timer already decides win or lose):
+            // 3 = no power-ups and at most 2 wrong picks, 2 = at most one power-up and 5 wrong picks.
+            int helps = (StartHints - hints) + (StartShuffles - shuffles) + (StartFreezes - freezes);
+            int stars = helps == 0 && mismatches <= 2 ? 3 : helps <= 1 && mismatches <= 5 ? 2 : 1;
             score += Mathf.RoundToInt(timeLeft) * 10;
             var data = SaveSystem.Data;
             int rank = data.Record(GameMode.Pair, level, stars, score);
