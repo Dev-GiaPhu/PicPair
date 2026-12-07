@@ -338,6 +338,8 @@ namespace PicPair.Game
             var grab = (centre - press) * (DragScale / Mathf.Max(0.01f, now));
             float hx = v.Piece.Cols * cell * 0.5f * DragScale, hy = v.Piece.Rows * cell * 0.5f * DragScale;
             grabOffset = new Vector2(Mathf.Clamp(grab.x, -hx, hx), Mathf.Clamp(grab.y, -hy, hy));
+            // On a phone the block floats just above the finger instead, so the finger doesn't hide it.
+            if (IsTouch(e)) grabOffset = new Vector2(0, hy + cell * 0.9f);
             BeginDrag(slot);
             dragPointer = e.pointerId;
             dragTarget = ToDragLocal(e);
@@ -355,6 +357,13 @@ namespace PicPair.Game
             dragTarget = ToDragLocal(e);
             dragging.Rt.localPosition = dragTarget;
             Drop();
+        }
+
+        private static bool IsTouch(PointerEventData e)
+        {
+            if (e is UnityEngine.InputSystem.UI.ExtendedPointerEventData x)
+                return x.pointerType == UnityEngine.InputSystem.UI.UIPointerType.Touch;
+            return Input.touchCount > 0;
         }
 
         private Vector2 ToDragLocal(PointerEventData e)
