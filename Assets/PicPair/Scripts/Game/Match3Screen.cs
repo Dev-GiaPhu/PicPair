@@ -125,6 +125,8 @@ namespace PicPair.Game
             extras = StartExtra;
 
             spec = M3Spec.For(level, Pictures.Available);
+            // A new layout and new pictures every time, even when replaying the same level.
+            spec.Seed = Pictures.NewSeed(level);
             var model = new M3Board(spec.Rows, spec.Cols, spec.Types, spec.Seed);
             model.Fill();
             if (spec.Goal == M3Goal.Ice) model.AddIce(spec.IceCount, spec.IceDouble);
@@ -199,7 +201,7 @@ namespace PicPair.Game
                     var tile = UIKit.Img(row, Art.Tile("tile_base"), "Tile");
                     tile.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(60, 0), new Vector2(100, 114));
                     pic = UIKit.Img(tile.transform, pictures[type], "Pic");
-                    pic.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 9), new Vector2(92, 92));
+                    pic.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 9), new Vector2(80, 80));
                 }
                 else
                 {
@@ -210,7 +212,7 @@ namespace PicPair.Game
                     {
                         // a locked picture tile: the first picture of the level under a padlock
                         var face = UIKit.Img(pic.transform, pictures[0], "Pic");
-                        face.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 9), new Vector2(92, 92));
+                        face.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 9), new Vector2(80, 80));
                         var lk = UIKit.Img(pic.transform, Art.Tile("tile_lock"), "Lock");
                         lk.rectTransform.Stretch();
                     }

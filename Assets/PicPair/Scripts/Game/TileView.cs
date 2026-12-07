@@ -13,6 +13,8 @@ namespace PicPair.Game
     {
         // Tile sprite geometry (see ArtGenerator): 232x264 canvas, face 192 wide centred 20px above canvas centre.
         public const float SpriteW = 232f, SpriteH = 264f, FaceW = 202f, FaceLift = 20f;
+        /// <summary>Picture size on the tile face (animal art has ~10% margin built in; photos have none).</summary>
+        public const float IconSize = 184f, PhotoSize = 162f;
 
         public Cell Cell;
         public int Type;
@@ -70,7 +72,7 @@ namespace PicPair.Game
         {
             icon.gameObject.SetActive(!IsStone && picture != null);
             icon.sprite = picture;
-            float size = (isPhoto ? 186f : 214f) * scale; // creature art has ~10% margin built in
+            float size = (isPhoto ? PhotoSize : IconSize) * scale;
             icon.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, FaceLift * scale), new Vector2(size, size));
             baseImg.sprite = Art.Tile(IsStone ? "tile_stone" : (isPhoto ? "tile_face_photo" : "tile_base"));
         }

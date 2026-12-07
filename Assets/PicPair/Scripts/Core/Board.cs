@@ -331,8 +331,12 @@ namespace PicPair.Core
         }
 
         /// <summary>A random removable pair (types visited in random order). False when stuck.</summary>
-        public bool RandomPair(Random rng, out Cell first, out Cell second)
+        /// <param name="spread">Prefer two tiles that are not right next to each other (level building), so a fresh
+        /// board doesn't start with lots of easy side-by-side pairs.</param>
+        public bool RandomPair(Random rng, out Cell first, out Cell second, bool spread = false)
         {
+            Cell? nearA = null, nearB = null;
+            int budget = 400;
             var byType = new Dictionary<int, List<Cell>>();
             for (int r = 1; r <= Rows; r++)
                 for (int c = 1; c <= Cols; c++)
@@ -350,12 +354,23 @@ namespace PicPair.Core
                 ShuffleList(list, rng);
                 for (int i = 0; i < list.Count; i++)
                     for (int j = i + 1; j < list.Count; j++)
-                        if (FindPath(list[i], list[j]) != null)
-                        {
-                            first = list[i];
-                            second = list[j];
-                            return true;
-                        }
+                    {
+                        bool next = Math.Abs(list[i].R - list[j].R) + Math.Abs(list[i].C - list[j].C) == 1;
+                        if (spread && next && nearA.HasValue) continue;
+                        if (spread && nearA.HasValue && --budget <= 0) goto done;
+                        if (FindPath(list[i], list[j]) == null) continue;
+                        if (spread && next) { nearA = list[i]; nearB = list[j]; continue; }
+                        first = list[i];
+                        second = list[j];
+                        return true;
+                    }
+            }
+        done:
+            if (nearA.HasValue)
+            {
+                first = nearA.Value;
+                second = nearB.Value;
+                return true;
             }
             first = second = default;
             return false;
@@ -375,6 +390,21 @@ namespace PicPair.Core
         }
 
         public bool HasAnyMove() => AllPairs(true).Count > 0;
+
+        /// <summary>How many side-by-side (row or column neighbour) tiles share a picture: easy pairs.</summary>
+        public int AdjacentSame()
+        {
+            int n = 0;
+            for (int r = 1; r <= Rows; r++)
+                for (int c = 1; c <= Cols; c++)
+                {
+                    int t = grid[r, c];
+                    if (t < 0) continue;
+                    if (c < Cols && grid[r, c + 1] == t) n++;
+                    if (r < Rows && grid[r + 1, c] == t) n++;
+                }
+            return n;
+        }
 
         // ---------------------------------------------------------------- constructive solving
 
@@ -404,7 +434,7 @@ namespace PicPair.Core
             var pairs = new List<(Cell, Cell)>(origin.Count / 2);
             while (occ.Remaining > 0)
             {
-                if (!occ.RandomPair(rng, out var a, out var b)) return null;
+                if (!occ.RandomPair(rng, out var a, out var b, true)) return null;
                 int ia = ids[a.R, a.C], ib = ids[b.R, b.C];
                 var res = occ.TryMatch(a, b);
                 if (res == null) return null;

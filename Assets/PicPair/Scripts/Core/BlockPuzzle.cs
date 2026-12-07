@@ -71,14 +71,14 @@ namespace PicPair.Core
             ("XXXX", 3), ("X|X|X|X", 3),
             ("XXXXX", 1), ("X|X|X|X|X", 1),
             ("XX|XX", 5),
-            ("XXX|XXX|XXX", 1),
+            ("XXX|XXX|XXX", 3),
             ("XX|X.", 3), ("XX|.X", 3), ("X.|XX", 3), (".X|XX", 3),
             ("X..|XXX", 2), ("..X|XXX", 2), ("XXX|X..", 2), ("XXX|..X", 2),
             ("XX|X.|X.", 2), ("XX|.X|.X", 2), ("X.|X.|XX", 2), (".X|.X|XX", 2),
             ("XXX|.X.", 2), (".X.|XXX", 2), ("X.|XX|X.", 2), (".X|XX|.X", 2),
             ("XX.|.XX", 2), (".XX|XX.", 2), ("X.|XX|.X", 2), (".X|XX|X.", 2),
             ("XXX|X..|X..", 1), ("XXX|..X|..X", 1), ("X..|X..|XXX", 1), ("..X|..X|XXX", 1),
-            ("XXX|XXX", 1), ("XX|XX|XX", 1),
+            ("XXX|XXX", 2), ("XX|XX|XX", 2),
         };
 
         private readonly int[,] cells = new int[Size, Size];
@@ -225,36 +225,48 @@ namespace PicPair.Core
         }
 
         /// <summary>
-        /// Three new pieces. Tries a few times to offer a set where at least one piece fits and, while the board is
-        /// roomy, not too many big awkward ones, so the game stays fair without being trivial.
+        /// Three new random pieces, like the classic game: nothing promises that all three fit. Only a set where none
+        /// fits at all is redrawn (a few times), so a loss comes from the board, not from one unlucky deal. Big pieces
+        /// get more common as the score climbs.
         /// </summary>
         public void Deal()
         {
-            BlockPiece[] best = null;
-            for (int attempt = 0; attempt < 30; attempt++)
+            BlockPiece[] set = null;
+            for (int attempt = 0; attempt < 12; attempt++)
             {
-                var set = new BlockPiece[TraySize];
+                set = new BlockPiece[TraySize];
                 for (int i = 0; i < TraySize; i++) set[i] = RandomPiece();
-                best = set;
-                int fit = 0;
-                foreach (var p in set) if (Fits(p)) fit++;
-                // Early tries ask for all three to fit; later any one is enough.
-                if (fit == TraySize || (attempt >= 10 && fit > 0)) break;
+                bool any = false;
+                foreach (var p in set) if (Fits(p)) { any = true; break; }
+                if (any) break;
             }
-            for (int i = 0; i < TraySize; i++) Tray[i] = best[i];
+            for (int i = 0; i < TraySize; i++) Tray[i] = set[i];
+        }
+
+        /// <summary>0 at the start, 1 from 4000 points on.</summary>
+        private double Pressure => Math.Min(1.0, Score / 4000.0);
+
+        private double WeightOf((string shape, int weight) s)
+        {
+            int n = 0;
+            foreach (char ch in s.shape) if (ch == 'X') n++;
+            if (n >= 5) return s.weight * (1.5 + 1.5 * Pressure);
+            if (n <= 2) return s.weight * (0.8 - 0.4 * Pressure);
+            return s.weight;
         }
 
         private BlockPiece RandomPiece()
         {
-            int total = 0;
-            foreach (var s in Shapes) total += s.weight;
-            int pick = rng.Next(total);
+            double total = 0;
+            foreach (var s in Shapes) total += WeightOf(s);
+            double pick = rng.NextDouble() * total;
             foreach (var s in Shapes)
             {
-                if (pick < s.weight) return new BlockPiece(BlockPiece.Shape(s.shape), rng.Next(types));
-                pick -= s.weight;
+                double w = WeightOf(s);
+                if (pick < w) return new BlockPiece(BlockPiece.Shape(s.shape), rng.Next(types));
+                pick -= w;
             }
-            return new BlockPiece(BlockPiece.Shape("X"), 0);
+            return new BlockPiece(BlockPiece.Shape("XXX|XXX|XXX"), rng.Next(types));
         }
     }
 }

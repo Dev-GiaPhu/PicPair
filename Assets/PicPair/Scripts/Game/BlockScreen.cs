@@ -132,7 +132,7 @@ namespace PicPair.Game
             boardRt = UIKit.Rect("Board", boardArea).Place(new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
 
             comboText = UIKit.Text(Root, "", 76, UIKit.Gold, Art.TitleMaterial);
-            comboText.rectTransform.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900, 130));
+            comboText.rectTransform.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1100, 260));
             comboText.textWrappingMode = TextWrappingModes.NoWrap;
             comboText.alpha = 0;
             comboText.raycastTarget = false;
@@ -149,7 +149,7 @@ namespace PicPair.Game
             running = false;
             bestToastShown = false;
             EndDragSilently();
-            int seed = System.Environment.TickCount;
+            int seed = Pictures.NewSeed(0);
             model = new BlockBoard(Types, seed);
             (pictures, isPhoto) = Pictures.Pick(Types, seed);
             colors = new Color[pictures.Length];
@@ -188,6 +188,7 @@ namespace PicPair.Game
         {
             for (int i = boardRt.childCount - 1; i >= 0; i--) Destroy(boardRt.GetChild(i).gameObject);
             ghosts.Clear();
+            swapped.Clear();
             int n = BlockBoard.Size;
             var area = boardArea.rect.size;
             lastSize = Root.rect.size;
@@ -257,7 +258,7 @@ namespace PicPair.Game
             b.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, -TileView.FaceLift * s), new Vector2(TileView.SpriteW * s, TileView.SpriteH * s));
             var ic = UIKit.Img(root, type >= 0 && type < pictures.Length ? pictures[type] : null, "Icon");
             ic.raycastTarget = false;
-            float isz = (photo ? 186f : 214f) * s;
+            float isz = (photo ? TileView.PhotoSize : TileView.IconSize) * s;
             ic.rectTransform.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(isz, isz));
             return root;
         }
@@ -441,6 +442,10 @@ namespace PicPair.Game
                 colHl[i].gameObject.SetActive(false);
             }
             foreach (var g in ghosts) g.gameObject.SetActive(false);
+            // tiles that took the dragged block's picture go back to their own
+            foreach (var (r, c) in swapped)
+                if (tiles[r, c] != null && !model.IsEmpty(r, c)) SetTileType(tiles[r, c], model[r, c]);
+            swapped.Clear();
             if (p == null) return;
             while (ghosts.Count < p.Cells.Length) ghosts.Add(MakeTile(ghostLayer, p.Type, cell));
             for (int i = 0; i < p.Cells.Length; i++)
@@ -453,7 +458,24 @@ namespace PicPair.Game
             var (rows, cols) = model.WouldClear(p, row, col);
             foreach (var r in rows) rowHl[r].gameObject.SetActive(true);
             foreach (var c in cols) colHl[c].gameObject.SetActive(true);
+            // Every tile in a line that will clear turns into the dragged block's picture, so the player sees
+            // exactly what is about to go.
+            foreach (var r in rows)
+                for (int c = 0; c < BlockBoard.Size; c++) Swap(r, c, p.Type);
+            foreach (var c in cols)
+                for (int r = 0; r < BlockBoard.Size; r++) Swap(r, c, p.Type);
             if (rows.Count + cols.Count > 0) Haptics.Light();
+        }
+
+        private readonly List<(int r, int c)> swapped = new List<(int, int)>();
+
+        private void Swap(int r, int c, int type)
+        {
+            var t = tiles[r, c];
+            if (t == null || swapped.Contains((r, c))) return;
+            SetTileType(t, type);
+            t.Punch(0.06f, 0.2f);
+            swapped.Add((r, c));
         }
 
         private void SetTileType(RectTransform tile, int type)
@@ -462,7 +484,7 @@ namespace PicPair.Game
             tile.Find("Base").GetComponent<Image>().sprite = Art.Tile(photo ? "tile_face_photo" : "tile_base");
             var ic = tile.Find("Icon").GetComponent<Image>();
             ic.sprite = pictures[type];
-            float isz = (photo ? 186f : 214f) * cell * 0.98f / TileView.FaceW;
+            float isz = (photo ? TileView.PhotoSize : TileView.IconSize) * cell * 0.98f / TileView.FaceW;
             ic.rectTransform.sizeDelta = new Vector2(isz, isz);
         }
 
@@ -528,7 +550,7 @@ namespace PicPair.Game
             AudioFx.Play(Sfx.Pop, 0.9f + Random.Range(-0.04f, 0.04f));
             Haptics.Light();
 
-            if (res.Lines > 0) PlayClear(res, landing);
+            if (res.Lines > 0) PlayClear(res, landing, p.Type);
             var at = UIKit.Rect("At", boardRt);
             at.anchoredPosition = landing;
             Fx.FloatText(at, "+" + res.Points, Color.white, res.Lines > 0 ? 60 : 42);
@@ -544,68 +566,100 @@ namespace PicPair.Game
             if (res.GameOver) GameOver(res.Lines > 0 ? 1.0f : 0.5f);
         }
 
-        private void PlayClear(BlockResult res, Vector2 from)
+        private void PlayClear(BlockResult res, Vector2 from, int placedType)
         {
-            // Line flashes
-            foreach (var r in res.Rows) Flash(new Vector2(0, Centre(r, 0).y), new Vector2(cell * BlockBoard.Size, cell));
-            foreach (var c in res.Cols) Flash(new Vector2(Centre(0, c).x, 0), new Vector2(cell, cell * BlockBoard.Size));
+            int lines = res.Lines;
+            // Light beams shoot along each cleared line from where the block landed.
+            foreach (var r in res.Rows) Beam(true, Centre(r, 0).y, from.x);
+            foreach (var c in res.Cols) Beam(false, Centre(0, c).x, from.y);
+            if (lines >= 3) BoardFlash();
 
-            // Tiles pop away in a sweep starting where the block landed.
-            var order = new List<(int r, int c, int type)>(res.Cleared);
-            order.Sort((a, b) => Vector2.Distance(Centre(a.r, a.c), from).CompareTo(Vector2.Distance(Centre(b.r, b.c), from)));
-            int fxCount = res.Cleared.Count > 20 ? 4 : 6;
-            for (int i = 0; i < order.Count; i++)
+            // Every cleared tile first turns into the placed block's picture, then they pop in a wave that
+            // follows the beams.
+            var color = placedType >= 0 && placedType < colors.Length ? colors[placedType] : UIKit.Gold;
+            int fxCount = res.Cleared.Count > 24 ? 6 : 10;
+            foreach (var (r, c, _) in res.Cleared)
             {
-                var (r, c, type) = order[i];
                 var t = tiles[r, c];
                 tiles[r, c] = null;
                 if (t == null) continue;
+                SetTileType(t, placedType);
                 t.SetAsLastSibling();
-                float delay = i * 0.022f;
-                var color = type >= 0 && type < colors.Length ? colors[type] : UIKit.Gold;
-                t.ScaleTo(1.2f, 0.09f, Ease.OutQuad, () =>
+                float dist = Vector2.Distance(Centre(r, c), from) / cell;
+                float delay = 0.04f + dist * 0.035f;
+                t.ScaleTo(1.25f, 0.1f, Ease.OutQuad, () =>
                 {
                     if (!t) return;
-                    Fx.Burst(t, color, fxCount, 460f, 30f);
-                    t.ScaleTo(0f, 0.18f, Ease.InBack, () => { if (t) Destroy(t.gameObject); });
+                    Fx.Burst(t, color, fxCount, 620f, 40f);
+                    t.ScaleTo(0f, 0.2f, Ease.InBack, () => { if (t) Destroy(t.gameObject); });
                 }, delay);
             }
 
-            int lines = res.Lines;
             AudioFx.Play(Sfx.Match, 1f + 0.08f * Mathf.Min(lines - 1, 4));
             if (lines >= 2) Tween.Delay(0.15f, () => AudioFx.Play(Sfx.Star, 1f + 0.1f * lines));
-            if (lines >= 3) { Haptics.Heavy(); boardRt.Shake(10f, 0.3f); }
+            if (lines >= 2) { Haptics.Heavy(); boardRt.Shake(6f + 4f * Mathf.Min(lines, 4), 0.35f); }
             else Haptics.Medium();
 
+            // Praise for several lines at once, and the running combo.
             string msg = null;
             if (res.BoardCleared) msg = Loc.T("block_clean");
-            else if (lines >= 2 && res.Streak >= 2) msg = Loc.T("block_lines", lines) + "  " + Loc.T("block_streak", res.Streak);
-            else if (lines >= 2) msg = Loc.T("block_lines", lines);
-            else if (res.Streak >= 2) msg = Loc.T("block_streak", res.Streak);
-            if (msg != null) Combo(msg);
+            else if (lines >= 2) msg = Loc.T(lines >= 4 ? "praise_3" : lines == 3 ? "praise_2" : "praise_1");
+            if (res.Streak >= 2) msg = (msg != null ? msg + "\n" : "") + "<size=80%>" + Loc.T("block_streak", res.Streak) + "</size>";
+            if (msg != null) Combo(msg, lines >= 3 || res.BoardCleared);
             if (res.BoardCleared)
             {
-                Fx.Confetti(60);
+                Fx.Confetti(80);
                 AudioFx.Play(Sfx.Win, 1.2f, 0.7f);
             }
         }
 
-        private void Flash(Vector2 pos, Vector2 size)
+        /// <summary>A bright bar that grows from <paramref name="origin"/> to both ends of a row (or column), then fades.</summary>
+        private void Beam(bool row, float at, float origin)
         {
-            var img = UIKit.Img(hlLayer, Art.Ui("white"), "Flash", false, new Color(1, 1, 1, 0.85f));
-            img.preserveAspect = false;
-            img.raycastTarget = false;
-            img.rectTransform.Place(new Vector2(0.5f, 0.5f), pos, size);
-            img.ColorTo(new Color(1, 0.95f, 0.6f, 0), 0.4f, Ease.OutQuad, () => { if (img) Destroy(img.gameObject); });
+            float half = cell * BlockBoard.Size * 0.5f;
+            origin = Mathf.Clamp(origin, -half, half);
+            for (int side = 0; side < 2; side++)
+            {
+                float len = side == 0 ? origin + half : half - origin;
+                if (len <= 1f) continue;
+                foreach (var (thick, col) in new[] { (1.0f, new Color(1f, 0.78f, 0.25f, 0.75f)), (0.34f, new Color(1, 1, 1, 0.95f)) })
+                {
+                    var img = UIKit.Img(hlLayer, Art.Ui("white"), "Beam", false, col);
+                    img.preserveAspect = false;
+                    img.raycastTarget = false;
+                    var rt = img.rectTransform;
+                    var pivot = row ? new Vector2(side == 0 ? 1 : 0, 0.5f) : new Vector2(0.5f, side == 0 ? 1 : 0);
+                    rt.Place(new Vector2(0.5f, 0.5f), row ? new Vector2(origin, at) : new Vector2(at, origin),
+                        row ? new Vector2(len, cell * thick) : new Vector2(cell * thick, len), pivot);
+                    rt.localScale = row ? new Vector3(0, 1, 1) : new Vector3(1, 0, 1);
+                    Tween.Run(rt, "beam", 0.28f, Ease.OutCubic, p =>
+                    {
+                        if (rt) rt.localScale = row ? new Vector3(p, 1 - 0.3f * p, 1) : new Vector3(1 - 0.3f * p, p, 1);
+                    });
+                    img.ColorTo(new Color(col.r, col.g, col.b, 0), 0.3f, Ease.InQuad, () => { if (img) Destroy(img.gameObject); }, 0.22f);
+                }
+            }
         }
 
-        private void Combo(string text)
+        private void BoardFlash()
+        {
+            var img = UIKit.Img(hlLayer, Art.Ui("white"), "Flash", false, new Color(1, 1, 1, 0.55f));
+            img.preserveAspect = false;
+            img.raycastTarget = false;
+            img.rectTransform.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(cell * BlockBoard.Size, cell * BlockBoard.Size));
+            img.ColorTo(new Color(1, 1, 1, 0), 0.45f, Ease.OutQuad, () => { if (img) Destroy(img.gameObject); });
+        }
+
+        private void Combo(string text, bool big)
         {
             comboText.text = text;
-            comboText.transform.localScale = Vector3.one * 0.5f;
-            comboText.transform.ScaleTo(1f, 0.35f, Ease.OutBack);
+            comboText.fontSize = big ? 100 : 80;
+            comboText.color = big ? new Color(1f, 0.6f, 0.3f) : UIKit.Gold;
+            comboText.transform.localScale = Vector3.one * 0.3f;
+            comboText.transform.localEulerAngles = new Vector3(0, 0, big ? -6 : -3);
+            comboText.transform.ScaleTo(1f, 0.45f, Ease.OutBack);
             comboText.alpha = 1;
-            Tween.Run(comboText, "fade", 0.5f, Ease.Linear, p => { if (comboText) comboText.alpha = 1 - p; }, null, 0.9f);
+            Tween.Run(comboText, "fade", 0.5f, Ease.Linear, p => { if (comboText) comboText.alpha = 1 - p; }, null, big ? 1.2f : 0.9f);
         }
 
         // ------------------------------------------------------------ HUD

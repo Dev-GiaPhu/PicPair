@@ -253,7 +253,7 @@ namespace PicPair.UI
                 if (cre.Count > 0 && !stone)
                 {
                     var ic = UIKit.Img(tile.transform, cre[(i * 7 + 3) % cre.Count], "Icon");
-                    ic.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 12), new Vector2(128, 128));
+                    ic.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 12), new Vector2(112, 112));
                 }
                 tile.rectTransform.localScale = Vector3.zero;
                 tile.rectTransform.ScaleTo(1f, 0.4f, Ease.OutBack, null, 0.2f + i * 0.1f);
@@ -619,7 +619,7 @@ namespace PicPair.UI
                 if (cre.Count > 0)
                 {
                     var ic = UIKit.Img(tile.transform, cre[(index * 5 + k * 11 + 2) % cre.Count], "Icon");
-                    ic.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, ts * 0.07f), new Vector2(ts * 0.9f, ts * 0.9f));
+                    ic.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, ts * 0.07f), new Vector2(ts * 0.78f, ts * 0.78f));
                 }
             }
             // Mini buttons.

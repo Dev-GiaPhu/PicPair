@@ -140,7 +140,7 @@ namespace PicPair.UI
             tile.rectTransform.Place(new Vector2(0.5f, 0.5f), pos, new Vector2(w, h));
             tile.rectTransform.localEulerAngles = new Vector3(0, 0, tilt);
             var ic = UIKit.Img(tile.transform, pic, "Pic");
-            ic.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, h * 0.075f), new Vector2(w * 0.82f, w * 0.82f));
+            ic.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, h * 0.075f), new Vector2(w * 0.72f, w * 0.72f));
             float ph = pos.x * 0.03f;
             var rt = tile.rectTransform;
             if (!wobble) return;

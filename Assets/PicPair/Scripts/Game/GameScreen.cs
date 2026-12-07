@@ -151,6 +151,8 @@ namespace PicPair.Game
             loadingText.transform.localScale = Vector3.one;
 
             spec = LevelSpec.For(level, Pictures.Available);
+            // A new layout and new pictures every time, even when replaying the same level.
+            spec.Seed = Pictures.NewSeed(level);
             var task = Task.Run(() => LevelGenerator.Generate(spec));
             while (!task.IsCompleted) yield return null;
             if (token != buildToken) yield break;

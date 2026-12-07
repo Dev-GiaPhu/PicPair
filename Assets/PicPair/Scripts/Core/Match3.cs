@@ -89,7 +89,7 @@ namespace PicPair.Core
             // 0 at level 1, 1 from level 60 on: every goal gets tighter along this curve.
             float d = Math.Min(level - 1, 59) / 59f;
             s.Types = Math.Min(Math.Max(3, maxTypes), level < 10 ? 5 : 6);
-            s.Moves = 24 - (int)Math.Round(6 * d);
+            s.Moves = 21 - (int)Math.Round(5 * d);
             // Points per move of a casual player (measured with the balance simulation).
             float ppm = s.Types == 5 ? 190f : 140f;
 
@@ -97,7 +97,7 @@ namespace PicPair.Core
             {
                 case 1:
                     s.Goal = M3Goal.Score;
-                    s.TargetScore = Round(s.Moves * ppm * (0.7f + 0.45f * d));
+                    s.TargetScore = Round(s.Moves * ppm * (0.8f + 0.5f * d));
                     break;
                 case 2:
                     s.Goal = M3Goal.Collect;
@@ -106,7 +106,7 @@ namespace PicPair.Core
                     s.CollectCounts = new int[kinds];
                     var pool = new List<int>();
                     for (int t = 0; t < s.Types; t++) pool.Add(t);
-                    float rate = (1.6f + 1.2f * d) * (s.Types == 5 ? 1f : 0.9f);
+                    float rate = (1.8f + 1.3f * d) * (s.Types == 5 ? 1f : 0.9f);
                     for (int k = 0; k < kinds; k++)
                     {
                         int i = rng.Next(pool.Count);
@@ -117,7 +117,7 @@ namespace PicPair.Core
                     break;
                 default:
                     // Obstacle levels alternate: locks first (level 3, 9, 15...), ice blocks next (6, 12, 18...).
-                    s.Moves += 4;
+                    s.Moves += 3;
                     if (level < 30) s.Types = Math.Min(s.Types, 5);
                     if ((level / 3) % 2 == 1)
                     {

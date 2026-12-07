@@ -24,6 +24,15 @@ namespace PicPair.Game
             }
         }
 
+        /// <summary>A fresh seed for one play of a level (never the same twice in a row).</summary>
+        public static int NewSeed(int level)
+        {
+            lastSeed = unchecked(lastSeed * 1103515245 + System.Environment.TickCount + level * 7919 + 12345);
+            return lastSeed & 0x7fffffff;
+        }
+
+        private static int lastSeed = System.Environment.TickCount;
+
         public static (Sprite[] sprites, bool[] isPhoto) Pick(int count, int seed)
         {
             var rng = new System.Random(seed);
