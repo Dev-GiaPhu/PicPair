@@ -52,7 +52,6 @@ namespace PicPair.UI
 
         private readonly List<(RectTransform rt, float dx)> leftItems = new List<(RectTransform, float)>();
         private readonly List<(RectTransform rt, float dx)> rightItems = new List<(RectTransform, float)>();
-        private RectTransform subRt;
         private Vector2 lastSize;
 
         private void Left(RectTransform rt, float dx) => leftItems.Add((rt, dx));
@@ -77,7 +76,6 @@ namespace PicPair.UI
             float col = w - 2 * m - 700f * s;
             float ls = Mathf.Clamp(col / (logoW + 30f), 0.6f, 1f);
             logo.localScale = Vector3.one * ls;
-            subRt.sizeDelta = new Vector2(Mathf.Max(420f, col), subRt.sizeDelta.y);
             Span((RectTransform)match3Card.transform, true, m);
             Span((RectTransform)pairCard.transform, false, m);
         }
@@ -130,19 +128,12 @@ namespace PicPair.UI
         private void BuildLogo()
         {
             // "Pic" violet + "Pair" teal: sticker letters with a thick white outline and a solid dark extrusion.
-            logo = UIKit.Rect("Logo", Root).Place(new Vector2(0, 0.5f), new Vector2(Margin - 10, 175), new Vector2(900, 300), new Vector2(0, 0.5f));
+            logo = UIKit.Rect("Logo", Root).Place(new Vector2(0, 0.5f), new Vector2(Margin - 10, 130), new Vector2(900, 300), new Vector2(0, 0.5f));
             Left(logo, -10);
             logoInner = UIKit.Rect("Inner", logo).Stretch();
             float picW = LogoWord("Pic", Violet, VioletDark, 0, -4f);
             float pairW = LogoWord("Pair", Teal, TealDark, picW - 6, 3f);
             logoW = picW + pairW;
-
-            var sub = UIKit.LocText(Root, "menu_sub", 42, Muted, null, TextAlignmentOptions.Left).Body();
-            sub.textWrappingMode = TextWrappingModes.NoWrap;
-            sub.overflowMode = TextOverflowModes.Ellipsis;
-            sub.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(Margin, -12), new Vector2(800, 60), new Vector2(0, 0.5f));
-            Left(sub.rectTransform, 0);
-            subRt = sub.rectTransform;
         }
 
         /// <summary>One logo word, slightly tilted: a dark copy below (the extrusion) and the coloured face on top.</summary>

@@ -205,8 +205,45 @@ namespace PicPair.UI
             yield return wait;
             CloseAllDialogs();
             d.seenTips.Add(201);
-            d.seenTips.Add(202);
-            d.seenTips.Add(203);
+            if (!quick)
+            {
+                // New obstacles and specials: each one's first-time tip, then the board.
+                foreach (var (lv, name) in new[] { (3, "lock"), (6, "ice"), (4, "specials") })
+                {
+                    OpenLevel(GameMode.Match3, lv);
+                    yield return new WaitForSecondsRealtime(2.6f);
+                    ScreenCapture.CaptureScreenshot(P("20_m3_" + name + "_tip"));
+                    yield return wait;
+                    CloseAllDialogs();
+                    yield return new WaitForSecondsRealtime(0.8f);
+                    ScreenCapture.CaptureScreenshot(P("20_m3_" + name + "_board"));
+                    yield return wait;
+                }
+                Match3.DebugSpecials();
+                yield return new WaitForSecondsRealtime(0.6f);
+                ScreenCapture.CaptureScreenshot(P("20_m3_specials_on_board"));
+                yield return wait;
+                foreach (var kind in new[] { Core.M3Special.LineH, Core.M3Special.Bomb, Core.M3Special.Rainbow })
+                {
+                    while (Match3.DebugBusy) yield return null;
+                    yield return new WaitForSecondsRealtime(0.5f);
+                    Match3.DebugBlast(kind);
+                    yield return new WaitForSecondsRealtime(0.14f);
+                    ScreenCapture.CaptureScreenshot(P("20_m3_blast_" + kind));
+                    yield return new WaitForSecondsRealtime(1f);
+                }
+                foreach (var lv in new[] { 24, 27 })
+                {
+                    // later levels: thick ice blocks and gold double locks
+                    OpenLevel(GameMode.Match3, lv);
+                    yield return new WaitForSecondsRealtime(2.6f);
+                    ScreenCapture.CaptureScreenshot(P("20_m3_level" + lv));
+                    yield return wait;
+                }
+            }
+            d.seenTips.Add(204);
+            d.seenTips.Add(205);
+            d.seenTips.Add(206);
             OpenLevel(GameMode.Match3, 5);
             yield return new WaitForSecondsRealtime(2.5f);
             ScreenCapture.CaptureScreenshot(P("18_m3_collect"));
@@ -225,7 +262,7 @@ namespace PicPair.UI
                 yield return new WaitForSecondsRealtime(2.5f);
                 OpenLevel(GameMode.Match3, 9);
                 yield return new WaitForSecondsRealtime(2.5f);
-                ScreenCapture.CaptureScreenshot(P("20_m3_ice"));
+                ScreenCapture.CaptureScreenshot(P("20_m3_level9"));
                 yield return wait;
                 Match3.DebugWin();
                 yield return new WaitForSecondsRealtime(2.6f);

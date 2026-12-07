@@ -115,14 +115,77 @@ namespace PicPair.Tests
         }
 
         [Test]
-        public void IceBreaksUnderMatches()
+        public void IceBlockBreaksWhenANeighbourIsCleared()
         {
             var b = Make(new[,] { { 0, 1, 0, 0 }, { 1, 0, 2, 3 }, { 4, 5, 6, 7 } });
-            b.AddIce(12, 1);
-            int before = b.IceLeft;
-            b.Swap(new M3Cell(0, 1), new M3Cell(1, 1));
-            Assert.Less(b.IceLeft, before);
+            b.SetIce(1, 2, 1);
+            Assert.IsTrue(b[1, 2].IsBlock);
+            var res = b.Swap(new M3Cell(0, 1), new M3Cell(1, 1));
+            Assert.IsTrue(res.Valid);
+            Assert.AreEqual(0, b.IceAt(1, 2));
+            Assert.IsFalse(b[1, 2].IsBlock);
+            Assert.IsFalse(b[1, 2].IsEmpty, "the freed cell is refilled");
+            Assert.IsTrue(res.Cascades[0].Ice.Exists(i => i.cell.Equals(new M3Cell(1, 2)) && i.ice == 0));
         }
+
+        [Test]
+        public void ThickIceNeedsTwoHitsAndNeverMoves()
+        {
+            var b = Make(new[,] { { 0, 1, 0, 0 }, { 1, 0, 2, 3 }, { 4, 5, 6, 7 } });
+            b.SetIce(1, 2, 2);
+            Assert.IsFalse(b.Swap(new M3Cell(1, 2), new M3Cell(1, 3)).Valid, "ice can't be swapped");
+            b.Swap(new M3Cell(0, 1), new M3Cell(1, 1));
+            Assert.AreEqual(1, b.IceAt(1, 2));
+            Assert.IsTrue(b[1, 2].IsBlock, "still a block, in the same cell");
+        }
+
+        [Test]
+        public void LockedPieceCantMoveButOpensWhenMatched()
+        {
+            var b = Make(new[,] { { 0, 1, 0 }, { 1, 0, 2 }, { 3, 4, 5 } });
+            b.SetLock(0, 0, 1);
+            Assert.IsFalse(b.Swap(new M3Cell(0, 0), new M3Cell(1, 0)).Valid, "a locked piece can't be swapped");
+            var res = b.Swap(new M3Cell(0, 1), new M3Cell(1, 1));
+            Assert.IsTrue(res.Valid);
+            Assert.AreEqual(0, b.LockAt(0, 0));
+            Assert.IsTrue(res.Cascades[0].Cleared.Exists(c => c.cell.Equals(new M3Cell(0, 0))), "unlocked piece is cleared");
+        }
+
+        [Test]
+        public void DoubleLockKeepsThePieceAfterOneMatch()
+        {
+            var b = Make(new[,] { { 0, 1, 0 }, { 1, 0, 2 }, { 3, 4, 5 } });
+            b.SetLock(0, 0, 2);
+            var res = b.Swap(new M3Cell(0, 1), new M3Cell(1, 1));
+            Assert.IsTrue(res.Valid);
+            Assert.AreEqual(1, b.LockAt(0, 0));
+            Assert.AreEqual(0, b[0, 0].Type, "the picture stays in place");
+        }
+
+        [Test]
+        public void PiecesFlowAroundObstaclesWithoutHoles()
+        {
+            for (int seed = 0; seed < 15; seed++)
+            {
+                var b = new M3Board(8, 8, 5, seed);
+                b.Fill();
+                b.AddIce(12, 4);
+                b.AddLocks(8, 2);
+                for (int move = 0; move < 40; move++)
+                {
+                    var m = b.FindMove();
+                    Assert.IsNotNull(m, $"seed {seed} move {move}");
+                    Assert.IsTrue(b.Swap(m.Value.a, m.Value.b).Valid);
+                    for (int r = 0; r < 8; r++)
+                        for (int c = 0; c < 8; c++)
+                        {
+                            Assert.IsFalse(b[r, c].IsEmpty, $"hole at {r},{c} seed {seed}");
+                            Assert.AreEqual(b.IceAt(r, c) > 0, b[r, c].IsBlock, "blocks and ice layers agree");
+                        }
+                }
+            }
+        }
+
 
         [Test]
         public void BoardAlwaysHasAMoveAfterPlay()
@@ -174,7 +237,8 @@ namespace PicPair.Tests
                 {
                     var b = new M3Board(spec.Rows, spec.Cols, spec.Types, spec.Seed + seed);
                     b.Fill();
-                    if (spec.Goal == M3Goal.Ice) b.AddIce(spec.IceCount, 1, spec.IceDouble);
+                    if (spec.Goal == M3Goal.Ice) b.AddIce(spec.IceCount, spec.IceDouble);
+                    if (spec.Goal == M3Goal.Lock) b.AddLocks(spec.LockCount, spec.LockDouble);
                     var collected = new int[spec.Types];
                     int score = 0;
                     for (int m = 0; m < spec.Moves; m++)
@@ -184,6 +248,7 @@ namespace PicPair.Tests
                     }
                     bool won = spec.Goal == M3Goal.Score ? score >= spec.TargetScore
                         : spec.Goal == M3Goal.Ice ? b.IceLeft == 0
+                        : spec.Goal == M3Goal.Lock ? b.LockLeft == 0
                         : Array.TrueForAll(spec.CollectTypes, t => collected[t] >= spec.CollectCounts[Array.IndexOf(spec.CollectTypes, t)]);
                     if (won) wins++;
                     played++;

@@ -206,12 +206,12 @@ namespace PicPair.Game
                 (arrow, rot) = ShiftArrow(spec.Shift);
                 if (spec.Phase == 0) arrow = null;
             }
-            else if (spec.Ice > 0 && !seen.Contains(100))
+            else if (spec.Ice > 0 && !seen.Contains(102))
             {
-                tipId = 100;
+                tipId = 102;
                 titleKey = "ice_title";
                 descKey = "ice_tip";
-                tileSprite = "tile_ice";
+                tileSprite = "demo_pair_lock";
             }
             else if (spec.Stones > 0 && !seen.Contains(101))
             {

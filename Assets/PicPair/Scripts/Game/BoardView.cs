@@ -28,7 +28,7 @@ namespace PicPair.Game
         private (TileView a, TileView b)? hint;
         private float cellW, cellH, tileScale;
         private RectTransform tileLayer, lineLayer;
-        private float busyUntil;
+        private float busyUntil, lockToastAt = -10f;
         private System.Random rng = new System.Random();
 
         public static BoardView Create(RectTransform parent)
@@ -112,7 +112,8 @@ namespace PicPair.Game
             if (t.Frozen)
             {
                 t.ErrorShake();
-                AudioFx.Play(Sfx.Ice, 0.7f, 0.6f);
+                AudioFx.Play(Sfx.Error, 1.2f, 0.6f);
+                if (Time.unscaledTime - lockToastAt > 3f) { lockToastAt = Time.unscaledTime; App.I.Toast(Loc.T("pair_lock_refuse")); }
                 Haptics.Light();
                 return;
             }

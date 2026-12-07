@@ -213,26 +213,35 @@ namespace PicPair.UI
     /// <summary>Introduces a new mechanic phase or obstacle.</summary>
     public sealed class PhaseDialog : Dialog
     {
-        protected override Vector2 Size => new Vector2(1160, 760);
+        protected override Vector2 Size => new Vector2(1160, 800);
         private TextMeshProUGUI desc;
         private RectTransform demo;
 
         protected override void Build()
         {
             Title("new_mechanic");
-            demo = UIKit.Rect("Demo", Body).Place(new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(560, 180));
+            demo = UIKit.Rect("Demo", Body).Place(new Vector2(0.5f, 1f), new Vector2(0, -160), new Vector2(900, 200));
             desc = UIKit.Text(Body, "", 40, UIKit.Ink).Body();
-            desc.rectTransform.Stretch(30, 30, 250, 170);
+            desc.rectTransform.Stretch(30, 30, 280, 170);
             desc.enableAutoSizing = true;
-            desc.fontSizeMin = 26;
+            desc.fontSizeMin = 24;
             desc.fontSizeMax = 40;
             var ok = UIKit.Button(Body, "green", "got_it", "check", new Vector2(380, 130), Close);
             ((RectTransform)ok.transform).Place(new Vector2(0.5f, 0), new Vector2(0, 64), new Vector2(380, 124));
         }
 
+        /// <param name="tileSprite">tile_base / tile_stone for the plain row of three, or a demo name:
+        /// demo_pair_lock, demo_m3_lock, demo_m3_ice, demo_specials (small looping animations of the rule).</param>
         public void Setup(string titleKey, string descKey, string tileSprite, string arrowIcon, float arrowRot)
         {
             desc.text = "<size=54><color=#E04B5B>" + Loc.T(titleKey) + "</color></size>\n" + Loc.T(descKey);
+            switch (tileSprite)
+            {
+                case "demo_pair_lock": PairLockDemo(); return;
+                case "demo_m3_lock": M3LockDemo(); return;
+                case "demo_m3_ice": M3IceDemo(); return;
+                case "demo_specials": SpecialsDemo(); return;
+            }
             // three tiles with an arrow, animated
             for (int i = 0; i < 3; i++)
             {
@@ -244,11 +253,6 @@ namespace PicPair.UI
                 {
                     var ic = UIKit.Img(tile.transform, cre[(i * 7 + 3) % cre.Count], "Icon");
                     ic.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 12), new Vector2(128, 128));
-                }
-                if (tileSprite == "tile_ice")
-                {
-                    var ice = UIKit.Img(tile.transform, Art.Tile("tile_ice"), "Ice");
-                    ice.rectTransform.Stretch();
                 }
                 tile.rectTransform.localScale = Vector3.zero;
                 tile.rectTransform.ScaleTo(1f, 0.4f, Ease.OutBack, null, 0.2f + i * 0.1f);
@@ -264,6 +268,134 @@ namespace PicPair.UI
                     float s = 1 + 0.12f * Mathf.Sin(Time.unscaledTime * 6);
                     arrow.rectTransform.localScale = Vector3.one * s;
                 });
+            }
+        }
+
+        // ------------------------------------------------------------ rule demos
+
+        private const float DemoW = 150f;
+
+        private PicPair.Game.TileView DemoTile(float x, int creature, int index)
+        {
+            var t = PicPair.Game.TileView.Create(demo, DemoW / PicPair.Game.TileView.SpriteW);
+            var cre = Art.Creatures;
+            t.Setup(default, creature, false, false, cre.Count > 0 ? cre[creature % cre.Count] : null, false);
+            t.Rt.anchoredPosition = new Vector2(x, 0);
+            t.Appear(0.2f + index * 0.08f);
+            return t;
+        }
+
+        private Image DemoBlock(float x, int index)
+        {
+            var b = UIKit.Img(demo, Art.Tile("tile_iceblock"), "Block", false);
+            b.raycastTarget = false;
+            b.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(x, 0), new Vector2(DemoW, DemoW * PicPair.Game.TileView.SpriteH / PicPair.Game.TileView.SpriteW));
+            b.rectTransform.localScale = Vector3.zero;
+            b.rectTransform.ScaleTo(1f, 0.4f, Ease.OutBack, null, 0.2f + index * 0.08f);
+            return b;
+        }
+
+        /// <summary>Runs <paramref name="step"/> every frame with the time inside a repeating cycle.</summary>
+        private void Loop(float period, Action<float> step)
+        {
+            float start = Time.unscaledTime + 0.9f;
+            Tween.Run(demo, "demo", 100000f, Ease.Linear, _ =>
+            {
+                if (!demo) return;
+                float t = Time.unscaledTime - start;
+                step(t < 0 ? 0 : Mathf.Repeat(t, period));
+            });
+        }
+
+        private static float Clamp01(float t, float a, float b) => Mathf.Clamp01((t - a) / (b - a));
+
+        /// <summary>Cleared tiles shrink away at [a, b] and come back at the end of the cycle.</summary>
+        private static void Vanish(PicPair.Game.TileView t, float time, float a, float b, float back)
+        {
+            float s = time < back ? 1f - Clamp01(time, a, b) : Clamp01(time, back, back + 0.3f);
+            t.Rt.localScale = Vector3.one * Mathf.Max(0, s);
+        }
+
+        /// <summary>A lock pops off at [a, a+0.3] and is back on from <paramref name="back"/>.</summary>
+        private static void OpenLock(Image lk, float time, float a, float back)
+        {
+            if (time < a || time >= back)
+            {
+                lk.rectTransform.localScale = Vector3.one;
+                lk.color = Color.white;
+                return;
+            }
+            float k = Clamp01(time, a, a + 0.3f);
+            lk.rectTransform.localScale = Vector3.one * (1f + 0.35f * k);
+            lk.color = new Color(1, 1, 1, 1 - k);
+        }
+
+        /// <summary>Pair mode: a pair next to the locked tile is matched, then the lock opens.</summary>
+        private void PairLockDemo()
+        {
+            var a1 = DemoTile(-200, 11, 0);
+            var a2 = DemoTile(0, 11, 1);
+            var locked = DemoTile(200, 24, 2);
+            locked.SetLock(1, false);
+            var lk = locked.LockImage;
+            Loop(3f, t =>
+            {
+                a1.SetSelected(t > 0.4f && t < 1.1f);
+                a2.SetSelected(t > 0.7f && t < 1.1f);
+                Vanish(a1, t, 1.1f, 1.35f, 2.6f);
+                Vanish(a2, t, 1.1f, 1.35f, 2.6f);
+                OpenLock(lk, t, 1.45f, 2.6f);
+            });
+        }
+
+        /// <summary>Swap 3: a line through the locked tile opens the lock and clears it.</summary>
+        private void M3LockDemo()
+        {
+            var tiles = new[] { DemoTile(-200, 5, 0), DemoTile(0, 5, 1), DemoTile(200, 5, 2) };
+            tiles[1].SetLock(1, false);
+            var lk = tiles[1].LockImage;
+            Loop(3f, t =>
+            {
+                foreach (var x in tiles) x.SetHint(t > 0.6f && t < 1.3f);
+                OpenLock(lk, t, 1.2f, 2.6f);
+                foreach (var x in tiles) Vanish(x, t, 1.45f, 1.7f, 2.6f);
+            });
+        }
+
+        /// <summary>Swap 3: three tiles next to an ice block are cleared and the block cracks.</summary>
+        private void M3IceDemo()
+        {
+            var tiles = new[] { DemoTile(-300, 8, 0), DemoTile(-100, 8, 1), DemoTile(100, 8, 2) };
+            var block = DemoBlock(300, 3);
+            Loop(3f, t =>
+            {
+                foreach (var x in tiles) x.SetHint(t > 0.5f && t < 1.1f);
+                foreach (var x in tiles) Vanish(x, t, 1.1f, 1.35f, 2.6f);
+                if (!block) return;
+                // shake on the hit, then shatter
+                float shake = t > 1.35f && t < 1.6f ? Mathf.Sin(t * 80f) * 8f * (1.6f - t) * 4f : 0f;
+                float k = t < 2.6f ? Clamp01(t, 1.6f, 1.85f) : 0f;
+                block.rectTransform.anchoredPosition = new Vector2(300 + shake, 0);
+                block.rectTransform.localScale = Vector3.one * (t < 0.01f ? block.rectTransform.localScale.x : 1f + 0.3f * k);
+                block.color = new Color(1, 1, 1, 1 - k);
+            });
+        }
+
+        /// <summary>The four special tiles side by side, each with a short label.</summary>
+        private void SpecialsDemo()
+        {
+            var kinds = new[] { M3Special.LineH, M3Special.LineV, M3Special.Bomb, M3Special.Rainbow };
+            var labels = new[] { "sp_lineh", "sp_linev", "sp_bomb", "sp_rainbow" };
+            for (int i = 0; i < 4; i++)
+            {
+                float x = -315 + i * 210;
+                var t = DemoTile(x, 3 + i * 9, i);
+                t.Rt.anchoredPosition = new Vector2(x, 22);
+                t.Rt.localScale = Vector3.one * 1.05f;
+                t.SetSpecial(kinds[i]);
+                var label = UIKit.LocText(demo, labels[i], 34, UIKit.Ink, null, TextAlignmentOptions.Center).Body();
+                label.textWrappingMode = TextWrappingModes.NoWrap;
+                label.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(x, -96), new Vector2(206, 46));
             }
         }
     }

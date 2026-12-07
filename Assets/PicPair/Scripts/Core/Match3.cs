@@ -6,7 +6,7 @@ namespace PicPair.Core
     /// <summary>Special pieces made by bigger matches.</summary>
     public enum M3Special { None, LineH, LineV, Bomb, Rainbow }
 
-    public enum M3Goal { Score, Collect, Ice }
+    public enum M3Goal { Score, Collect, Ice, Lock }
 
     /// <summary>One piece on the swap board. Type is the picture id; a rainbow has no type (-1).</summary>
     public struct M3Piece : IEquatable<M3Piece>
@@ -16,7 +16,11 @@ namespace PicPair.Core
 
         public M3Piece(int type, M3Special special = M3Special.None) { Type = type; Special = special; }
         public static readonly M3Piece Empty = new M3Piece(-2);
+        /// <summary>An ice block: not a piece at all. It never moves, nothing falls through it, and it breaks when
+        /// pieces next to it are cleared.</summary>
+        public static readonly M3Piece Block = new M3Piece(-3);
         public bool IsEmpty => Type == -2;
+        public bool IsBlock => Type == -3;
         public bool Matchable => Type >= 0;
         public bool Equals(M3Piece o) => Type == o.Type && Special == o.Special;
         public override bool Equals(object obj) => obj is M3Piece p && Equals(p);
@@ -48,7 +52,10 @@ namespace PicPair.Core
         public readonly List<(M3Cell cell, M3Piece piece)> Cleared = new List<(M3Cell, M3Piece)>();
         public readonly List<(M3Cell cell, M3Piece piece)> Created = new List<(M3Cell, M3Piece)>();
         public readonly List<(M3Cell cell, M3Special kind)> Triggered = new List<(M3Cell, M3Special)>();
+        /// <summary>Ice blocks that were hit, with the layers left (0 = broken, the cell is free now).</summary>
         public readonly List<(M3Cell cell, int ice)> Ice = new List<(M3Cell, int)>();
+        /// <summary>Locked pieces that were matched, with the locks left (0 = unlocked and cleared).</summary>
+        public readonly List<(M3Cell cell, int locks)> Locks = new List<(M3Cell, int)>();
         public readonly List<M3Fall> Falls = new List<M3Fall>();
         public int Score;
     }
@@ -71,7 +78,7 @@ namespace PicPair.Core
         public int TargetScore;
         public int[] CollectTypes = new int[0];
         public int[] CollectCounts = new int[0];
-        public int IceCount, IceDouble;
+        public int IceCount, IceDouble, LockCount, LockDouble;
         public int Star2, Star3;
 
         public static M3Spec For(int level, int maxTypes)
@@ -109,11 +116,22 @@ namespace PicPair.Core
                     }
                     break;
                 default:
-                    s.Goal = M3Goal.Ice;
+                    // Obstacle levels alternate: locks first (level 3, 9, 15...), ice blocks next (6, 12, 18...).
                     s.Moves += 4;
                     if (level < 30) s.Types = Math.Min(s.Types, 5);
-                    s.IceCount = Math.Min(30, 10 + level / 4);
-                    s.IceDouble = level >= 20 ? Math.Min(s.IceCount / 3, 2 + (level - 20) / 4) : 0;
+                    if ((level / 3) % 2 == 1)
+                    {
+                        s.Goal = M3Goal.Lock;
+                        s.Types = Math.Min(s.Types, 5); // locked pieces need lines through them: keep pictures fewer
+                        s.LockCount = Math.Min(15, 8 + level / 8);
+                        s.LockDouble = level >= 24 ? Math.Min(s.LockCount / 4, 1 + (level - 24) / 10) : 0;
+                    }
+                    else
+                    {
+                        s.Goal = M3Goal.Ice;
+                        s.IceCount = Math.Min(16, 6 + level / 6);
+                        s.IceDouble = level >= 18 ? Math.Min(s.IceCount / 3, 1 + (level - 18) / 6) : 0;
+                    }
                     break;
             }
             ppm = s.Types == 5 ? 190f : 140f;
@@ -134,12 +152,18 @@ namespace PicPair.Core
     /// <summary>
     /// Swap two neighbouring pieces to line up 3 or more of the same picture. Pure game logic (no Unity), so it is
     /// unit-tested. Row 0 is the top row; pieces fall towards higher rows.
+    /// Two obstacles:
+    /// - Ice block: a cell with no piece. It never moves, pieces can't fall through it (they slide around it
+    ///   diagonally) and it breaks when a piece right next to it is cleared (a thick block needs two hits).
+    /// - Lock: a normal piece with a padlock. It can't be swapped and doesn't fall, but it still counts in lines;
+    ///   matching it opens the lock (a double lock needs two matches) and clears the piece.
     /// </summary>
     public sealed class M3Board
     {
         public readonly int Rows, Cols, Types;
         private readonly M3Piece[,] cells;
         private readonly int[,] ice;
+        private readonly int[,] locks;
         private readonly Random rng;
 
         public M3Board(int rows, int cols, int types, int seed)
@@ -149,17 +173,27 @@ namespace PicPair.Core
             Types = Math.Max(3, types);
             cells = new M3Piece[rows, cols];
             ice = new int[rows, cols];
+            locks = new int[rows, cols];
             rng = new Random(seed);
         }
 
         public M3Piece this[int r, int c] => cells[r, c];
         public M3Piece this[M3Cell p] => cells[p.R, p.C];
         public int IceAt(int r, int c) => ice[r, c];
+        public int LockAt(int r, int c) => locks[r, c];
         public bool InBounds(M3Cell p) => p.R >= 0 && p.C >= 0 && p.R < Rows && p.C < Cols;
+        /// <summary>Ice blocks and locked pieces stay where they are.</summary>
+        public bool IsFixed(int r, int c) => cells[r, c].IsBlock || locks[r, c] > 0;
+        public bool IsFixed(M3Cell p) => IsFixed(p.R, p.C);
 
         public int IceLeft
         {
             get { int n = 0; foreach (var v in ice) if (v > 0) n++; return n; }
+        }
+
+        public int LockLeft
+        {
+            get { int n = 0; foreach (var v in locks) if (v > 0) n++; return n; }
         }
 
         /// <summary>Copy of the board with its own random refills (used to try a move without playing it).</summary>
@@ -168,11 +202,22 @@ namespace PicPair.Core
             var b = new M3Board(Rows, Cols, Types, seed);
             Array.Copy(cells, b.cells, cells.Length);
             Array.Copy(ice, b.ice, ice.Length);
+            Array.Copy(locks, b.locks, locks.Length);
             return b;
         }
 
         /// <summary>Testing aid: set a piece directly.</summary>
         public void Set(int r, int c, M3Piece p) => cells[r, c] = p;
+
+        /// <summary>Testing aid: put an ice block (layers &gt; 0) or remove it (0).</summary>
+        public void SetIce(int r, int c, int layers)
+        {
+            ice[r, c] = layers;
+            cells[r, c] = layers > 0 ? M3Piece.Block : new M3Piece(rng.Next(Types));
+        }
+
+        /// <summary>Testing aid: lock the piece in a cell.</summary>
+        public void SetLock(int r, int c, int layers) => locks[r, c] = layers;
 
         // ------------------------------------------------------------ setup
 
@@ -188,17 +233,59 @@ namespace PicPair.Core
             }
         }
 
-        public void AddIce(int count, int layers, int doubles = 0)
+        /// <summary>Turns cells into ice blocks (no piece). Never on the top row, and every row keeps at least
+        /// three free cells so pieces can always find a way down.</summary>
+        public void AddIce(int count, int doubles = 0)
+        {
+            int placed = 0;
+            foreach (var s in ObstacleSpots(1))
+            {
+                if (placed >= count) break;
+                if (!RowHasRoom(s.R)) continue;
+                cells[s.R, s.C] = M3Piece.Block;
+                ice[s.R, s.C] = placed < doubles ? 2 : 1;
+                placed++;
+            }
+            EnsureMove();
+        }
+
+        /// <summary>Puts padlocks on pieces (they keep their picture).</summary>
+        public void AddLocks(int count, int doubles = 0)
+        {
+            int placed = 0;
+            foreach (var s in ObstacleSpots(0))
+            {
+                if (placed >= count) break;
+                if (!RowHasRoom(s.R) || cells[s.R, s.C].IsBlock) continue;
+                locks[s.R, s.C] = placed < doubles ? 2 : 1;
+                placed++;
+            }
+            EnsureMove();
+        }
+
+        private bool RowHasRoom(int r)
+        {
+            int fixedCount = 0;
+            for (int c = 0; c < Cols; c++) if (IsFixed(r, c)) fixedCount++;
+            return fixedCount < Cols - 3;
+        }
+
+        /// <summary>Cells ordered by preference: around the middle of the board (a bit low).</summary>
+        private List<M3Cell> ObstacleSpots(int fromRow)
         {
             var spots = new List<M3Cell>();
-            // Ice gathers around the middle of the board (a bit low); the thickest ice sits in the middle.
-            for (int r = 0; r < Rows; r++)
+            for (int r = fromRow; r < Rows; r++)
             for (int c = 0; c < Cols; c++)
                 spots.Add(new M3Cell(r, c));
             var w = new double[Rows, Cols];
             foreach (var s in spots) w[s.R, s.C] = Weight(s);
             spots.Sort((a, b) => w[b.R, b.C].CompareTo(w[a.R, a.C]));
-            for (int i = 0; i < Math.Min(count, spots.Count); i++) ice[spots[i].R, spots[i].C] = i < doubles ? 2 : layers;
+            return spots;
+        }
+
+        private void EnsureMove()
+        {
+            if (FindGroups().Count > 0 || FindMove() == null) Shuffle();
         }
 
         private double Weight(M3Cell p)
@@ -239,7 +326,7 @@ namespace PicPair.Core
         {
             if (!InBounds(a) || !InBounds(b) || !a.IsNextTo(b)) return false;
             var pa = this[a]; var pb = this[b];
-            if (pa.IsEmpty || pb.IsEmpty) return false;
+            if (pa.IsEmpty || pb.IsEmpty || IsFixed(a) || IsFixed(b)) return false;
             if (pa.Special == M3Special.Rainbow || pb.Special == M3Special.Rainbow) return true;
             if (pa.Special != M3Special.None && pb.Special != M3Special.None) return true;
             Swap(a, b);
@@ -451,60 +538,141 @@ namespace PicPair.Core
 
         private void FinishWave(M3Cascade cascade, HashSet<M3Cell> clear, int wave, int[] collected, Dictionary<M3Cell, M3Piece> keep = null)
         {
+            var hitIce = new HashSet<M3Cell>();
             foreach (var p in clear)
             {
                 var piece = this[p];
                 if (piece.IsEmpty) continue;
+                if (piece.IsBlock) { hitIce.Add(p); continue; } // a blast reached the block itself
+                if (locks[p.R, p.C] > 0)
+                {
+                    locks[p.R, p.C]--;
+                    cascade.Locks.Add((p, locks[p.R, p.C]));
+                    cascade.Score += 40;
+                    if (locks[p.R, p.C] > 0)
+                    {
+                        // A double lock: the piece stays with one lock left (a special on it has already gone off).
+                        cells[p.R, p.C].Special = M3Special.None;
+                        continue;
+                    }
+                }
                 cascade.Cleared.Add((p, piece));
                 if (collected != null && piece.Type >= 0 && piece.Type < collected.Length) collected[piece.Type]++;
                 cells[p.R, p.C] = M3Piece.Empty;
-                if (ice[p.R, p.C] > 0)
-                {
-                    ice[p.R, p.C]--;
-                    cascade.Ice.Add((p, ice[p.R, p.C]));
-                    cascade.Score += 40;
-                }
+                AddIceNeighbours(p, hitIce);
             }
             if (keep != null)
                 foreach (var kv in keep)
                 {
-                    // The cell that turns into a special still counts as matched (ice under it breaks).
-                    if (ice[kv.Key.R, kv.Key.C] > 0 && !clear.Contains(kv.Key))
+                    // The cell that turns into a special was matched too: it cracks ice next to it, and if it was
+                    // locked the new special breaks free of every lock (a special must never be stuck).
+                    if (locks[kv.Key.R, kv.Key.C] > 0)
                     {
-                        ice[kv.Key.R, kv.Key.C]--;
-                        cascade.Ice.Add((kv.Key, ice[kv.Key.R, kv.Key.C]));
+                        locks[kv.Key.R, kv.Key.C] = 0;
+                        cascade.Locks.Add((kv.Key, 0));
                     }
+                    AddIceNeighbours(kv.Key, hitIce);
                     if (collected != null && kv.Value.Type >= 0 && kv.Value.Type < collected.Length) collected[kv.Value.Type]++;
                     cells[kv.Key.R, kv.Key.C] = kv.Value;
                 }
+            // Each ice block takes at most one hit per wave, however many pieces next to it were cleared.
+            foreach (var p in hitIce)
+            {
+                if (ice[p.R, p.C] <= 0) continue;
+                ice[p.R, p.C]--;
+                cascade.Ice.Add((p, ice[p.R, p.C]));
+                cascade.Score += 40;
+                if (ice[p.R, p.C] == 0) cells[p.R, p.C] = M3Piece.Empty;
+            }
             cascade.Score += cascade.Cleared.Count * 20 * Math.Min(wave, 6);
             Gravity(cascade);
         }
 
+        private void AddIceNeighbours(M3Cell p, HashSet<M3Cell> hit)
+        {
+            foreach (var n in new[] { new M3Cell(p.R + 1, p.C), new M3Cell(p.R - 1, p.C), new M3Cell(p.R, p.C + 1), new M3Cell(p.R, p.C - 1) })
+                if (InBounds(n) && cells[n.R, n.C].IsBlock) hit.Add(n);
+        }
+
+        /// <summary>
+        /// Pieces fall straight down; ice blocks and locked pieces stay put. A free cell right under a fixed one is
+        /// filled by a piece sliding in diagonally from the column next to it. New pieces drop in at the top.
+        /// </summary>
         private void Gravity(M3Cascade cascade)
         {
+            // Where each piece started this wave (spawned pieces start above the board).
+            var origin = new M3Cell?[Rows, Cols];
+            for (int r = 0; r < Rows; r++)
             for (int c = 0; c < Cols; c++)
+                if (!cells[r, c].IsEmpty && !IsFixed(r, c)) origin[r, c] = new M3Cell(r, c);
+            var spawned = new int[Cols];
+
+            for (int guard = 0; guard < Rows * Cols * 4; guard++)
             {
-                int write = Rows - 1;
+                bool changed = false;
+                // 1) straight falls and new pieces, bottom-up
+                for (int c = 0; c < Cols; c++)
                 for (int r = Rows - 1; r >= 0; r--)
                 {
-                    if (cells[r, c].IsEmpty) continue;
-                    if (r != write)
+                    if (!cells[r, c].IsEmpty) continue;
+                    if (r == 0)
                     {
-                        cells[write, c] = cells[r, c];
-                        cells[r, c] = M3Piece.Empty;
-                        cascade.Falls.Add(new M3Fall { From = new M3Cell(r, c), To = new M3Cell(write, c), Piece = cells[write, c] });
+                        spawned[c]++;
+                        cells[0, c] = new M3Piece(rng.Next(Types));
+                        origin[0, c] = new M3Cell(-spawned[c], c);
+                        changed = true;
                     }
-                    write--;
+                    else if (Movable(r - 1, c))
+                    {
+                        Move(r - 1, c, r, c, origin);
+                        changed = true;
+                    }
                 }
-                int spawned = 0;
-                for (int r = write; r >= 0; r--)
+                if (changed) continue;
+                // 2) nothing falls straight any more: fill holes under fixed cells diagonally
+                for (int r = Rows - 1; r >= 1 && !changed; r--)
+                for (int c = 0; c < Cols && !changed; c++)
                 {
-                    spawned++;
-                    cells[r, c] = new M3Piece(rng.Next(Types));
-                    cascade.Falls.Add(new M3Fall { From = new M3Cell(-spawned, c), To = new M3Cell(r, c), Piece = cells[r, c] });
+                    if (!cells[r, c].IsEmpty) continue;
+                    foreach (int dc in new[] { -1, 1 })
+                    {
+                        int sc = c + dc;
+                        if (sc < 0 || sc >= Cols || !Movable(r - 1, sc)) continue;
+                        Move(r - 1, sc, r, c, origin);
+                        changed = true;
+                        break;
+                    }
                 }
+                if (!changed) break;
             }
+
+            // Safety net: a hole nothing can reach gets a fresh piece in place.
+            for (int r = 0; r < Rows; r++)
+            for (int c = 0; c < Cols; c++)
+                if (cells[r, c].IsEmpty)
+                {
+                    spawned[c]++;
+                    cells[r, c] = new M3Piece(rng.Next(Types));
+                    origin[r, c] = new M3Cell(-spawned[c], c);
+                }
+
+            for (int r = 0; r < Rows; r++)
+            for (int c = 0; c < Cols; c++)
+            {
+                var o = origin[r, c];
+                if (o == null || (o.Value.R == r && o.Value.C == c)) continue;
+                cascade.Falls.Add(new M3Fall { From = o.Value, To = new M3Cell(r, c), Piece = cells[r, c] });
+            }
+        }
+
+        private bool Movable(int r, int c) => !cells[r, c].IsEmpty && !IsFixed(r, c);
+
+        private void Move(int fr, int fc, int tr, int tc, M3Cell?[,] origin)
+        {
+            cells[tr, tc] = cells[fr, fc];
+            cells[fr, fc] = M3Piece.Empty;
+            origin[tr, tc] = origin[fr, fc];
+            origin[fr, fc] = null;
         }
 
         private sealed class Group
@@ -594,11 +762,15 @@ namespace PicPair.Core
             return best;
         }
 
-        /// <summary>Rearrange the pieces (specials kept) until there is a move and no ready-made line.</summary>
+        /// <summary>Rearrange the free pieces (specials kept; ice and locked pieces stay) until there is a move
+        /// and no ready-made line.</summary>
         public void Shuffle()
         {
+            var spots = new List<M3Cell>();
             var all = new List<M3Piece>();
-            foreach (var p in cells) all.Add(p);
+            for (int r = 0; r < Rows; r++)
+            for (int c = 0; c < Cols; c++)
+                if (!IsFixed(r, c)) { spots.Add(new M3Cell(r, c)); all.Add(cells[r, c]); }
             for (int attempt = 0; attempt < 300; attempt++)
             {
                 for (int i = all.Count - 1; i > 0; i--)
@@ -606,12 +778,11 @@ namespace PicPair.Core
                     int j = rng.Next(i + 1);
                     (all[i], all[j]) = (all[j], all[i]);
                 }
-                int k = 0;
-                for (int r = 0; r < Rows; r++) for (int c = 0; c < Cols; c++) cells[r, c] = all[k++];
+                if (attempt >= 150) // still stuck: new pictures for the free cells
+                    for (int i = 0; i < all.Count; i++) if (all[i].Special == M3Special.None) all[i] = new M3Piece(rng.Next(Types));
+                for (int i = 0; i < spots.Count; i++) cells[spots[i].R, spots[i].C] = all[i];
                 if (FindGroups().Count == 0 && FindMove() != null) return;
             }
-            // Very unlikely: fall back to a fresh board.
-            Fill();
         }
     }
 }

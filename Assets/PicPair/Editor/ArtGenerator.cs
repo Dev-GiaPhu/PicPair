@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 using static PicPair.EditorTools.Raster;
@@ -84,6 +85,8 @@ namespace PicPair.EditorTools
                 Background();
             }
             Raster.Ink = Hex("2A2340");
+            S = Array.Find(Styles(), s => s.Id == "candy");
+            SharedTiles();
             Icons();
             AssetDatabase.Refresh();
         }
@@ -249,7 +252,115 @@ namespace PicPair.EditorTools
         private static void SharedTiles()
         {
             DrawIce();
+            DrawIceBlocks();
+            DrawLocks();
             DrawGlow();
+        }
+
+        /// <summary>Swap-mode ice block: a solid cube of ice that takes a whole cell (no picture under it).
+        /// Squarer than a picture tile so it never reads as a card. The thick block is deeper blue with snow on top.</summary>
+        private static void DrawIceBlocks()
+        {
+            for (int n = 1; n <= 2; n++)
+            {
+                bool thick = n == 2;
+                var r = new Raster(TW, TH);
+                float cx = TW / 2f, cy = 112f, rad = 22f;
+                var faceS = RoundRect(cx, cy, Face, Face, rad);
+                var sideS = RoundRect(cx, cy + Depth, Face, Face, rad);
+                var ink = thick ? Hex("1F4F8F") : Hex("3A78B8");
+                r.Shadow(Union(faceS, sideS), 10, 10, 0.3f);
+                var side = thick ? Hex("3B7FCC") : Hex("78BBEE");
+                r.Part(sideS, Grad(side, Darken(side, 0.2f), cy, cy + Face + Depth), 6f, ink);
+                r.Fill(Grow(faceS, 6), ink);
+                r.Fill(faceS, VGrad(thick ? Hex("9FD2F7") : Hex("E4F6FF"), thick ? Hex("5DA4E6") : Hex("A6DBFA"), cy - Face, cy + Face));
+                // bevelled top: an inner square with corner facets, like the top of a cube
+                var inner = RoundRect(cx, cy, Face - 26, Face - 26, 10);
+                r.Fill(inner, VGrad(thick ? Hex("B7DEFA") : Hex("F2FBFF"), thick ? Hex("7DB9EE") : Hex("C4E8FC"), cy - Face, cy + Face));
+                var facet = new Color(1, 1, 1, 0.55f);
+                foreach (var (sx, sy) in new[] { (-1, -1), (1, -1), (-1, 1), (1, 1) })
+                    r.Fill(Capsule(cx + sx * (Face - 14), cy + sy * (Face - 14), cx + sx * (Face - 30), cy + sy * (Face - 30), 2.2f), facet);
+                r.Fill(Subtract(Grow(inner, 2), inner), new Color(1, 1, 1, 0.7f));
+                // sheen and cracks
+                var band = Rotate(RoundRect(cx - 30, cy - 6, 11, 140, 11), cx, cy, 35);
+                r.Fill(Intersect(band, inner), new Color(1, 1, 1, 0.6f));
+                var band2 = Rotate(RoundRect(cx + 4, cy - 6, 5, 140, 5), cx, cy, 35);
+                r.Fill(Intersect(band2, inner), new Color(1, 1, 1, 0.5f));
+                var crack = thick ? Hex("2F6FBF", 0.7f) : Hex("6FB0E8", 0.8f);
+                r.Fill(Capsule(cx + 30, cy + 20, cx + 46, cy + 46, 2.2f), crack);
+                r.Fill(Capsule(cx + 30, cy + 20, cx + 54, cy + 14, 2f), crack);
+                r.Fill(Capsule(cx - 52, cy + 44, cx - 30, cy + 30, 2f), crack);
+                // snowflake in the middle
+                var flake = Snowflake();
+                float fs = 1.9f;
+                r.Fill((x, y) => flake((x - cx) * fs + 64, (y - cy) * fs + 64) / fs - 3f, new Color(1, 1, 1, 0.9f));
+                r.Fill((x, y) => flake((x - cx) * fs + 64, (y - cy) * fs + 64) / fs, thick ? Hex("2F6FBF") : Hex("5AA6EA"));
+                if (thick)
+                {
+                    // snow piled on the top edge and frost in a corner: the extra layer
+                    r.Fill(Union(Ellipse(cx - 50, cy - Face + 4, 46, 16), Ellipse(cx + 6, cy - Face + 2, 50, 18), Ellipse(cx + 60, cy - Face + 6, 38, 14)), Hex("2A5C9A"));
+                    r.Fill(Union(Ellipse(cx - 50, cy - Face + 2, 42, 12), Ellipse(cx + 6, cy - Face, 46, 14), Ellipse(cx + 60, cy - Face + 4, 34, 10)), Color.white);
+                    var frost = Hex("FFFFFF", 0.85f);
+                    float fx = cx - Face + 14, fy = cy + Face - 14;
+                    r.Fill(Capsule(fx, fy, fx + 34, fy - 30, 3.5f), frost);
+                    r.Fill(Capsule(fx + 14, fy - 12, fx + 30, fy - 4, 2.5f), frost);
+                    r.Fill(Capsule(fx + 14, fy - 12, fx + 8, fy - 30, 2.5f), frost);
+                }
+                r.Save(Root + "tiles/tile_iceblock" + (thick ? "2" : "") + ".png");
+            }
+        }
+
+        /// <summary>Overlay for a locked picture: a chain across the tile (two gold ones for a double lock) and a
+        /// padlock in the corner. Links are hollow so the picture stays easy to see.</summary>
+        private static void DrawLocks()
+        {
+            for (int n = 1; n <= 2; n++)
+            {
+                bool dbl = n == 2;
+                var r = new Raster(TW, TH);
+                float cx = TW / 2f, cy = 112f;
+                var faceS = RoundRect(cx, cy, Face, Face, Rad);
+                var metal = dbl ? Hex("FFD66B") : Hex("E9EEF7");
+                var metalDark = dbl ? Hex("D7952B") : Hex("98A3B8");
+                var ink = Hex("2A2340");
+                // a dark frame so a locked tile stands out from free ones at a glance
+                r.Fill(Subtract(Grow(faceS, 3), Grow(faceS, -9)), new Color(0.18f, 0.15f, 0.3f, 0.55f));
+                Chain(r, faceS, cx, cy + 10, dbl ? 32f : 0f, metal, metalDark, ink);
+                if (dbl) Chain(r, faceS, cx, cy + 10, -32f, metal, metalDark, ink);
+                Padlock(r, cx + Face - 30, cy + Face - 18, metal, metalDark, ink);
+                r.Save(Root + "tiles/tile_lock" + (dbl ? "2" : "") + ".png");
+            }
+        }
+
+        private static void Chain(Raster r, Sdf clip, float cx, float cy, float angle, Color metal, Color dark, Color ink)
+        {
+            var links = new List<Sdf>();
+            var flats = new List<Sdf>();
+            for (int i = -6; i <= 6; i++)
+            {
+                float x = cx + i * 23f;
+                if (i % 2 == 0) links.Add(Rotate(Subtract(Ellipse(x, cy, 17, 11), Ellipse(x, cy, 9.5f, 4f)), cx, cy, angle));
+                else flats.Add(Rotate(RoundRect(x, cy, 14, 4f, 4f), cx, cy, angle));
+            }
+            var area = Grow(clip, 4);
+            var a = Intersect(Union(links.ToArray()), area);
+            var b = Intersect(Union(flats.ToArray()), area);
+            r.Fill(Grow(b, 3.5f), ink);
+            r.Fill(b, VGrad(metal, dark, cy - 6, cy + 6));
+            r.Fill(Grow(a, 3.5f), ink);
+            r.Fill(a, VGrad(metal, dark, cy - 12, cy + 12));
+        }
+
+        private static void Padlock(Raster r, float px, float py, Color metal, Color dark, Color ink)
+        {
+            var shackle = Subtract(Subtract(Circle(px, py - 14, 20), Circle(px, py - 14, 11)), RoundRect(px, py + 4, 24, 16, 0));
+            var body = RoundRect(px, py + 10, 27, 22, 8);
+            var all = Union(shackle, body);
+            r.Fill(Offset(Grow(all, 6), 0, 4), new Color(0.05f, 0.05f, 0.2f, 0.35f), 2);
+            r.Fill(Grow(all, 5), ink);
+            r.Fill(shackle, VGrad(Hex("F4F6FB"), Hex("A9B2C6"), py - 36, py));
+            r.Fill(body, VGrad(metal, dark, py - 12, py + 32));
+            r.Fill(Union(Circle(px, py + 6, 6), RoundRect(px, py + 16, 2.5f, 8, 2)), ink);
         }
 
         private const int TW = 232, TH = 264;
@@ -595,6 +706,14 @@ namespace PicPair.EditorTools
             Icon("lock", Union(RoundRect(64, 80, 36, 30, 9), Subtract(Subtract(Circle(64, 50, 27), Circle(64, 50, 15)), RoundRect(64, 72, 30, 16, 0))), r =>
             {
                 r.Fill(Union(Circle(64, 76, 7), RoundRect(64, 88, 3, 9, 2)), Hex("7D7896"));
+            });
+            Icon("bomb", Union(Circle(56, 76, 38), Rotate(RoundRect(84, 44, 13, 10, 3), 84, 44, 40), Capsule(90, 36, 102, 22, 4)), r =>
+            {
+                r.Fill(Circle(56, 76, 38), VGrad(Hex("5A5373"), Hex("2E2944"), 38, 114));
+                r.Fill(Rotate(RoundRect(84, 44, 13, 10, 3), 84, 44, 40), Hex("7D7896"));
+                r.Fill(Ellipse(42, 60, 10, 7), new Color(1, 1, 1, 0.6f));
+                r.Fill(Grow(Star(106, 18, 17, 7, 8), 1.5f), Hex("FF8A2E"));
+                r.Fill(Star(106, 18, 10, 4, 8), Hex("FFF3A0"));
             });
             Icon("star", Grow(Star(64, 68, 50, 24, 5), 4));
             Icon("clock", Union(Subtract(Circle(64, 68, 44), Circle(64, 68, 33)), Capsule(64, 68, 64, 46, 5), Capsule(64, 68, 80, 76, 5),
