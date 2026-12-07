@@ -48,7 +48,7 @@ namespace PicPair.Game
         private PieceView dragging;
         private int dragPointer;
         private Vector2 dragTarget;
-        private float dragLift;
+        private Vector2 grabOffset;
         private int hoverRow = int.MinValue, hoverCol;
 
         private sealed class PieceView
@@ -329,11 +329,18 @@ namespace PicPair.Game
         internal void PointerDown(int slot, PointerEventData e)
         {
             if (!CanAct || dragging != null || pieces[slot] == null) return;
-            bool touch = e.pointerId >= 0;
-            BeginDrag(slot, touch);
+            // Keep the spot that was pressed under the pointer while the block grows to board size,
+            // so the block never jumps away from the finger or the mouse.
+            var v = pieces[slot];
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(dragLayer, e.position, e.pressEventCamera, out var press);
+            Vector2 centre = dragLayer.InverseTransformPoint(v.Rt.position);
+            float now = v.Rt.lossyScale.x / dragLayer.lossyScale.x;
+            var grab = (centre - press) * (DragScale / Mathf.Max(0.01f, now));
+            float hx = v.Piece.Cols * cell * 0.5f * DragScale, hy = v.Piece.Rows * cell * 0.5f * DragScale;
+            grabOffset = new Vector2(Mathf.Clamp(grab.x, -hx, hx), Mathf.Clamp(grab.y, -hy, hy));
+            BeginDrag(slot);
             dragPointer = e.pointerId;
             dragTarget = ToDragLocal(e);
-            dragging.Rt.localPosition = Vector2.Lerp(dragging.Rt.localPosition, dragTarget, 0.6f);
         }
 
         internal void Drag(PointerEventData e)
@@ -353,18 +360,18 @@ namespace PicPair.Game
         private Vector2 ToDragLocal(PointerEventData e)
         {
             RectTransformUtility.ScreenPointToLocalPointInRectangle(dragLayer, e.position, e.pressEventCamera, out var local);
-            return local + new Vector2(0, dragLift);
+            return local + grabOffset;
         }
 
-        private void BeginDrag(int slot, bool touch)
+        private const float DragScale = 1.06f;
+
+        private void BeginDrag(int slot)
         {
             var v = pieces[slot];
             dragging = v;
-            // On touch the block floats above the finger so it stays visible.
-            dragLift = touch ? v.Piece.Rows * cell * 0.5f + cell * 1.1f : 0f;
             Tween.Kill(v.Rt);
             v.Rt.SetParent(dragLayer, true);
-            v.Rt.ScaleTo(1.06f, 0.15f, Ease.OutQuad);
+            v.Rt.ScaleTo(DragScale, 0.15f, Ease.OutQuad);
             v.Group.alpha = 1f;
             AudioFx.Play(Sfx.Select, 1.1f);
             Haptics.Light();
@@ -724,7 +731,8 @@ namespace PicPair.Game
         public void DebugHover()
         {
             if (pieces[0] == null) return;
-            BeginDrag(0, false);
+            grabOffset = Vector2.zero;
+            BeginDrag(0);
             Vector2 centre = (Centre(6, 3) + Centre(7, 3)) / 2f + new Vector2(cell * 0.18f, cell * 0.32f);
             Vector3 world = boardRt.TransformPoint(centre);
             dragTarget = dragLayer.InverseTransformPoint(world);
