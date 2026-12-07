@@ -21,6 +21,7 @@ namespace PicPair.UI
         public static readonly Color VioletDark = new Color32(76, 44, 160, 255);
         public static readonly Color Teal = new Color32(26, 160, 136, 255);
         public static readonly Color TealDark = new Color32(12, 98, 84, 255);
+        public static readonly Color Blue = new Color32(38, 118, 214, 255);
         public static readonly Color Muted = new Color32(98, 84, 140, 255);
 
         private RectTransform logo, logoInner, hero, topBar;
@@ -28,7 +29,7 @@ namespace PicPair.UI
         private readonly List<Friendly> friends = new List<Friendly>();
         private readonly List<Drifter> drifters = new List<Drifter>();
         private TextMeshProUGUI starsText;
-        private ModeCard pairCard, match3Card;
+        private ModeCard pairCard, match3Card, blockCard;
 
         private sealed class Friendly { public RectTransform Rt; public Vector2 Home; public float Phase, Tilt; public bool Hop; }
         private sealed class Drifter { public RectTransform Rt; public Image Img; public float X, Speed, Phase, Size, Alpha; public float Y; }
@@ -39,8 +40,9 @@ namespace PicPair.UI
             BuildTopBar();
             BuildLogo();
             BuildHero();
-            match3Card = ModeCard.Create(Root, GameMode.Match3, new Vector2(-400, CardY));
-            pairCard = ModeCard.Create(Root, GameMode.Pair, new Vector2(400, CardY));
+            match3Card = ModeCard.Create(Root, GameMode.Match3, new Vector2(-560, CardY));
+            pairCard = ModeCard.Create(Root, GameMode.Pair, new Vector2(0, CardY));
+            blockCard = ModeCard.Create(Root, GameMode.Block, new Vector2(560, CardY));
             Layout();
             Loc.Changed += RefreshProgress;
         }
@@ -76,16 +78,21 @@ namespace PicPair.UI
             float col = w - 2 * m - 700f * s;
             float ls = Mathf.Clamp(col / (logoW + 30f), 0.6f, 1f);
             logo.localScale = Vector3.one * ls;
-            Span((RectTransform)match3Card.transform, true, m);
-            Span((RectTransform)pairCard.transform, false, m);
+            Span((RectTransform)match3Card.transform, 0, m);
+            Span((RectTransform)pairCard.transform, 1, m);
+            Span((RectTransform)blockCard.transform, 2, m);
         }
 
-        private static void Span(RectTransform rt, bool left, float m)
+        /// <summary>Three cards share the width between the margins, 28 apart.</summary>
+        private void Span(RectTransform rt, int index, float m)
         {
-            rt.anchorMin = new Vector2(left ? 0f : 0.5f, 0.5f);
-            rt.anchorMax = new Vector2(left ? 0.5f : 1f, 0.5f);
-            rt.offsetMin = new Vector2(left ? m : 18f, CardY - CardH / 2);
-            rt.offsetMax = new Vector2(left ? -18f : -m, CardY + CardH / 2);
+            const float gap = 28f;
+            float w = Root.rect.width > 10 ? Root.rect.width : 1920f;
+            float cw = (w - 2 * m - 2 * gap) / 3f;
+            rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(cw, CardH);
+            rt.anchoredPosition = new Vector2(m + cw / 2 + index * (cw + gap), CardY);
         }
 
         // ------------------------------------------------------------ top bar (HUD)
@@ -233,6 +240,7 @@ namespace PicPair.UI
             starsText.text = SaveSystem.Data.TotalStars.ToString();
             pairCard.Refresh();
             match3Card.Refresh();
+            blockCard.Refresh();
         }
 
         protected override void OnShown()
@@ -249,6 +257,7 @@ namespace PicPair.UI
             }
             Rise((RectTransform)match3Card.transform, 0.15f);
             Rise((RectTransform)pairCard.transform, 0.25f);
+            Rise((RectTransform)blockCard.transform, 0.35f);
             topBar.anchoredPosition = new Vector2(0, 160);
             topBar.MoveTo(Vector2.zero, 0.5f, Ease.OutBack, null, 0.1f);
         }

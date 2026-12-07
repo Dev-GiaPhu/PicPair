@@ -241,6 +241,7 @@ namespace PicPair.UI
                 case "demo_m3_lock": M3LockDemo(); return;
                 case "demo_m3_ice": M3IceDemo(); return;
                 case "demo_specials": SpecialsDemo(); return;
+                case "demo_block": BlockDemo(); return;
             }
             // three tiles with an arrow, animated
             for (int i = 0; i < 3; i++)
@@ -398,12 +399,42 @@ namespace PicPair.UI
                 label.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(x, -96), new Vector2(206, 46));
             }
         }
+
+        /// <summary>Block mode: a piece drops into the gap, the row fills up and clears.</summary>
+        private void BlockDemo()
+        {
+            var tiles = new PicPair.Game.TileView[5];
+            int[] kinds = { 4, 13, 22, 13, 31 };
+            for (int i = 0; i < 5; i++) tiles[i] = DemoTile(-300 + i * 150, kinds[i], i);
+            var drop = tiles[3];
+            Loop(3.2f, t =>
+            {
+                // the piece falls into the empty slot
+                float k = Ease01(Clamp01(t, 0.3f, 0.75f));
+                drop.Rt.anchoredPosition = new Vector2(150, t > 2.9f ? 150 : Mathf.Lerp(150, 0, k));
+                foreach (var x in tiles) x.SetHint(t > 0.8f && t < 1.35f);
+                for (int i = 0; i < 5; i++)
+                {
+                    Vanish(tiles[i], t, 1.35f + i * 0.05f, 1.6f + i * 0.05f, i == 3 ? 2.9f : 2.6f);
+                }
+            });
+        }
+
+        private static float Ease01(float x) => 1f - (1f - x) * (1f - x);
     }
 
     public sealed class PauseDialog : Dialog
     {
         protected override Vector2 Size => new Vector2(820, 880);
         public Action OnResume, OnRestart, OnLevels, OnHome;
+        private GameObject levelsButton;
+
+        /// <summary>Endless modes have no level list: drop that button and shorten the panel.</summary>
+        public void HideLevels()
+        {
+            levelsButton.SetActive(false);
+            Panel.sizeDelta = new Vector2(Panel.sizeDelta.x, Panel.sizeDelta.y - 138);
+        }
 
         protected override void Build()
         {
@@ -412,7 +443,7 @@ namespace PicPair.UI
             col.padding = new RectOffset(110, 110, 80, 0);
             Add(col.transform, "green", "resume", "play", () => { Close(); });
             Add(col.transform, "yellow", "restart", "retry", () => { Close(); OnRestart?.Invoke(); });
-            Add(col.transform, "blue", "levels", "star", () => { Close(); OnLevels?.Invoke(); });
+            levelsButton = Add(col.transform, "blue", "levels", "star", () => { Close(); OnLevels?.Invoke(); });
             Add(col.transform, "purple", "settings", "gear", () => Create<SettingsDialog>());
             Add(col.transform, "red", "main_menu", "home", () =>
             {
@@ -423,11 +454,12 @@ namespace PicPair.UI
             Closed += () => OnResume?.Invoke();
         }
 
-        private static void Add(Transform parent, string style, string key, string icon, Action a)
+        private static GameObject Add(Transform parent, string style, string key, string icon, Action a)
         {
             var b = UIKit.Button(parent, style, key, icon, new Vector2(560, 116), a, 44);
             var le = b.gameObject.AddComponent<LayoutElement>();
             le.preferredHeight = 116;
+            return b.gameObject;
         }
     }
 
@@ -630,18 +662,19 @@ namespace PicPair.UI
 
         public static GameMode LastMode = GameMode.Pair;
         private RectTransform content;
-        private readonly PicButton[] tabs = new PicButton[2];
+        private static readonly string[] TabKeys = { "mode_pair", "mode_match3", "mode_block" };
+        private readonly PicButton[] tabs = new PicButton[3];
 
         protected override void Build()
         {
             Title("leaderboard");
             CloseButton();
             // One tab per game mode.
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < tabs.Length; i++)
             {
                 var mode = (GameMode)i;
-                var tab = UIKit.Button(Body, "white", i == 0 ? "mode_pair" : "mode_match3", null, new Vector2(330, 86), () => Show(mode), 36);
-                ((RectTransform)tab.transform).Place(new Vector2(0.5f, 1f), new Vector2(i == 0 ? -175 : 175, -40), new Vector2(330, 86));
+                var tab = UIKit.Button(Body, "white", TabKeys[i], null, new Vector2(330, 86), () => Show(mode), 36);
+                ((RectTransform)tab.transform).Place(new Vector2(0.5f, 1f), new Vector2((i - 1) * 350, -40), new Vector2(330, 86));
                 tabs[i] = tab;
             }
             content = UIKit.Rect("Content", Body).Stretch(0, 0, 90, 0);
@@ -651,17 +684,24 @@ namespace PicPair.UI
         private void Show(GameMode mode)
         {
             LastMode = mode;
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < tabs.Length; i++)
             {
                 var img = tabs[i].Visual.GetComponent<Image>();
                 img.sprite = Art.Ui(i == (int)mode ? "button_yellow" : "button_white");
             }
             for (int i = content.childCount - 1; i >= 0; i--) Destroy(content.GetChild(i).gameObject);
-            var d = SaveSystem.Data.Of(mode);
-
             // Summary chips
-            Chip(new Vector2(-260, -70), "lb_total_stars", d.TotalStars.ToString(), "star_full");
-            Chip(new Vector2(260, -70), "lb_best_level", d.BestLevel.ToString(), null);
+            if (mode == GameMode.Block)
+            {
+                Chip(new Vector2(-260, -70), "best", SaveSystem.Data.blockBest.ToString("N0"), "star_full");
+                Chip(new Vector2(260, -70), "lb_games", SaveSystem.Data.blockGames.ToString(), null);
+            }
+            else
+            {
+                var d = SaveSystem.Data.Of(mode);
+                Chip(new Vector2(-260, -70), "lb_total_stars", d.TotalStars.ToString(), "star_full");
+                Chip(new Vector2(260, -70), "lb_best_level", d.BestLevel.ToString(), null);
+            }
 
             var list = UIKit.Rect("List", content);
             list.anchorMin = new Vector2(0, 0);
@@ -711,11 +751,12 @@ namespace PicPair.UI
             var num = UIKit.Text(badge.transform, (index + 1).ToString(), 32, Color.white, Art.SoftMaterial);
             num.rectTransform.Stretch(0, 0, 0, 4);
 
-            var lv = UIKit.Text(row, Loc.T("level_n", r.level), 36, UIKit.Ink, null, TextAlignmentOptions.Left);
+            bool block = r.mode == (int)GameMode.Block;
+            var lv = UIKit.Text(row, Loc.T(block ? "lines_n" : "level_n", r.level), 36, UIKit.Ink, null, TextAlignmentOptions.Left);
             lv.rectTransform.Stretch(96, 0, 0, 8);
-            lv.rectTransform.anchorMax = new Vector2(0.34f, 1);
+            lv.rectTransform.anchorMax = new Vector2(0.4f, 1);
 
-            for (int s = 0; s < 3; s++)
+            for (int s = 0; s < (block ? 0 : 3); s++)
             {
                 var st = UIKit.Img(row, Art.Ui(s < r.stars ? "star_full" : "star_empty"), "S" + s);
                 st.rectTransform.Place(new Vector2(0.42f, 0.5f), new Vector2(s * 46, 4), new Vector2(46, 46));

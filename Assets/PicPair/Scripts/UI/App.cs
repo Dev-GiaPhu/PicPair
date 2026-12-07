@@ -29,6 +29,7 @@ namespace PicPair.UI
         public LevelMapScreen Levels { get; private set; }
         public GameScreen Game { get; private set; }
         public Match3Screen Match3 { get; private set; }
+        public BlockScreen Blocks { get; private set; }
         public PhotosScreen PhotosPage { get; private set; }
 
         private ScreenBase current;
@@ -107,6 +108,7 @@ namespace PicPair.UI
             Levels = ScreenBase.Create<LevelMapScreen>(ScreensRoot);
             Game = ScreenBase.Create<GameScreen>(ScreensRoot);
             Match3 = ScreenBase.Create<Match3Screen>(ScreensRoot);
+            Blocks = ScreenBase.Create<BlockScreen>(ScreensRoot);
             PhotosPage = ScreenBase.Create<PhotosScreen>(ScreensRoot);
             Tween.PauseWhen = IsPausedTarget;
             current = null;
@@ -136,6 +138,8 @@ namespace PicPair.UI
             int photoIdx = System.Array.IndexOf(args, "-picpair-photo");
             var d = SaveSystem.Data;
             string backup = JsonUtility.ToJson(d); // the tour must not change the real save
+            // Real mouse/touch input is ignored during the tour, so a click on the window can't change the shots.
+            if (EventSystem.current != null) EventSystem.current.enabled = false;
             PhotoSet tourSet = null;
             if (photoIdx >= 0 && photoIdx + 1 < args.Length)
             {
@@ -244,6 +248,52 @@ namespace PicPair.UI
             d.seenTips.Add(204);
             d.seenTips.Add(205);
             d.seenTips.Add(206);
+
+            // Block mode: first-time tip, a fresh game, a drag with the clear preview, the clear, pause, game over.
+            OpenLevel(GameMode.Block, 1);
+            yield return new WaitForSecondsRealtime(2.4f);
+            ScreenCapture.CaptureScreenshot(P("30_block_tip"));
+            yield return wait;
+            CloseAllDialogs();
+            yield return new WaitForSecondsRealtime(1.0f);
+            ScreenCapture.CaptureScreenshot(P("31_block_start"));
+            yield return wait;
+            if (!quick)
+            {
+                Blocks.DebugSetup();
+                yield return wait;
+                Blocks.DebugHover();
+                yield return new WaitForSecondsRealtime(0.5f);
+                ScreenCapture.CaptureScreenshot(P("32_block_preview"));
+                yield return wait;
+                Blocks.DebugDrop();
+                yield return new WaitForSecondsRealtime(0.16f);
+                ScreenCapture.CaptureScreenshot(P("33_block_clear"));
+                yield return new WaitForSecondsRealtime(1.2f);
+                ScreenCapture.CaptureScreenshot(P("34_block_after"));
+                yield return wait;
+                Blocks.OnBack();
+                yield return wait;
+                ScreenCapture.CaptureScreenshot(P("35_block_pause"));
+                yield return wait;
+                CloseAllDialogs();
+                yield return new WaitForSecondsRealtime(0.5f);
+                Blocks.DebugGameOver();
+                yield return new WaitForSecondsRealtime(2.8f);
+                ScreenCapture.CaptureScreenshot(P("36_block_over"));
+                yield return wait;
+                CloseAllDialogs();
+                LeaderboardDialog.LastMode = GameMode.Block;
+                Dialog.Create<LeaderboardDialog>();
+                yield return wait;
+                ScreenCapture.CaptureScreenshot(P("37_block_leaderboard"));
+                yield return wait;
+                CloseAllDialogs();
+                Show(Menu);
+                yield return wait;
+                ScreenCapture.CaptureScreenshot(P("38_menu_after"));
+                yield return wait;
+            }
             OpenLevel(GameMode.Match3, 5);
             yield return new WaitForSecondsRealtime(2.5f);
             ScreenCapture.CaptureScreenshot(P("18_m3_collect"));
@@ -447,7 +497,12 @@ namespace PicPair.UI
         public void OpenLevel(GameMode mode, int level)
         {
             LeaderboardDialog.LastMode = mode;
-            if (mode == GameMode.Match3)
+            if (mode == GameMode.Block)
+            {
+                Show(Blocks);
+                Blocks.NewGame();
+            }
+            else if (mode == GameMode.Match3)
             {
                 Show(Match3);
                 Match3.StartLevel(level);
@@ -473,7 +528,7 @@ namespace PicPair.UI
         public bool HasDialog => dialogs.Count > 0;
 
         /// <summary>True while a dialog covers a game screen: board animations, cascades and effects wait.</summary>
-        public bool GameplayPaused => dialogs.Count > 0 && current != null && (current == Game || current == Match3);
+        public bool GameplayPaused => dialogs.Count > 0 && current != null && (current == Game || current == Match3 || current == Blocks);
 
         private bool IsPausedTarget(object target)
         {
@@ -513,7 +568,7 @@ namespace PicPair.UI
 
         private void OnApplicationPause(bool paused)
         {
-            if (paused && !touring) { SaveSystem.Save(); if (Game != null) Game.AutoPause(); if (Match3 != null) Match3.AutoPause(); }
+            if (paused && !touring) { SaveSystem.Save(); if (Game != null) Game.AutoPause(); if (Match3 != null) Match3.AutoPause(); if (Blocks != null) Blocks.AutoPause(); }
         }
 
         private void OnApplicationQuit() => SaveSystem.Save();
