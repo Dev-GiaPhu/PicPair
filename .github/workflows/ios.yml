@@ -1,0 +1,33 @@
+name: Build iOS
+on: workflow_dispatch
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { lfs: true }
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: iOS
+      - uses: actions/upload-artifact@v4
+        with: { name: xcode, path: build/iOS }
+  ipa:
+    needs: export
+    runs-on: macos-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: xcode, path: xc }
+      - run: |
+          cd xc/iOS
+          xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone \
+            -configuration Release -sdk iphoneos -derivedDataPath out \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          mkdir Payload
+          cp -r out/Build/Products/Release-iphoneos/*.app Payload/
+          zip -r PicPair.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: PicPair-ipa, path: xc/iOS/PicPair.ipa }
