@@ -511,7 +511,7 @@ namespace PicPair.UI
 
         private void OnApplicationPause(bool paused)
         {
-            if (paused && !touring) { SaveSystem.Save(); Game?.AutoPause(); Match3?.AutoPause(); }
+            if (paused && !touring) { SaveSystem.Save(); if (Game != null) Game.AutoPause(); if (Match3 != null) Match3.AutoPause(); }
         }
 
         private void OnApplicationQuit() => SaveSystem.Save();

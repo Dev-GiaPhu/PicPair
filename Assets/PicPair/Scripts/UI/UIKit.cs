@@ -257,7 +257,8 @@ namespace PicPair.UI
             set
             {
                 interactable = value;
-                var cg = GetComponent<CanvasGroup>() ?? gameObject.AddComponent<CanvasGroup>();
+                // TryGetComponent, not "??": in the Editor a missing component is a fake-null object that "??" treats as real
+                if (!TryGetComponent<CanvasGroup>(out var cg)) cg = gameObject.AddComponent<CanvasGroup>();
                 cg.alpha = value ? 1f : 0.5f;
             }
         }
