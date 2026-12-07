@@ -36,8 +36,8 @@ namespace PicPair.UI
         private readonly List<Dialog> dialogs = new List<Dialog>();
         private RawImage bgPattern;
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        private static void Boot()
+        /// <summary>Called by PicPair.Boot once the game code is loaded.</summary>
+        public static void Boot()
         {
             if (I != null) return;
             var go = new GameObject("PicPair");
@@ -78,7 +78,6 @@ namespace PicPair.UI
             BuildUi();
 
             if (Arg("-picpair-shots") is string shots) { Application.runInBackground = true; touring = true; StartCoroutine(Screenshots(shots)); }
-            else if (Updater.Supported) StartCoroutine(Updater.Check(rel => Dialog.Create<UpdateDialog>().Setup(rel)));
         }
 
         private GameObject canvasGo;

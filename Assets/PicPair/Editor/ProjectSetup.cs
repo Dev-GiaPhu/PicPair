@@ -130,6 +130,7 @@ namespace PicPair.EditorTools
         [MenuItem("PicPair/Build/Windows")]
         public static void BuildWindows()
         {
+            HotUpdateBuild.Ensure(false); // Windows (Mono) keeps the game code compiled in
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = new[] { ScenePath },
@@ -146,6 +147,7 @@ namespace PicPair.EditorTools
         {
             ApplyVersion();
             EditorUserBuildSettings.buildAppBundle = false;
+            HotUpdateBuild.PrepareAndroid();
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = new[] { ScenePath },
@@ -157,22 +159,20 @@ namespace PicPair.EditorTools
             if (Application.isBatchMode && report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
         }
 
-        // ---- Releases (in-game updates, see Services/Updater.cs) ----
-        // Release/version.txt holds the build number of the last release ("2"). Each release bumps it by one;
-        // the phone compares it with its installed versionCode. Keep building on this PC: the APK must be signed
-        // with the same key (~/.android/debug.keystore) or Android refuses to install it over the old one.
-        private const string VersionFile = "Release/version.txt", NotesFile = "Release/notes.txt";
+        // ---- Releases (updates in the game, see Boot/Boot.cs) ----
+        // Release/version.txt: build number of the last APK ("3"). Release/patch.txt: the last code patch on top of it.
+        // An APK release needs a one-tap reinstall on the phone; a patch (game code only) installs inside the game.
+        // Keep building on this PC: the APK must be signed with the same key (~/.android/debug.keystore).
+        private const string VersionFile = "Release/version.txt", PatchFile = "Release/patch.txt", NotesFile = "Release/notes.txt";
+        private const string Downloads = "https://github.com/Dev-GiaPhu/PicPair/releases/download/";
 
-        public static int ReleaseCode
-        {
-            get
-            {
-                if (System.IO.File.Exists(VersionFile) && int.TryParse(System.IO.File.ReadAllText(VersionFile).Trim(), out int c)) return c;
-                return 1;
-            }
-        }
+        private static int ReadInt(string file, int fallback) =>
+            System.IO.File.Exists(file) && int.TryParse(System.IO.File.ReadAllText(file).Trim(), out int c) ? c : fallback;
 
+        public static int ReleaseCode => ReadInt(VersionFile, 1);
+        public static int PatchNumber => ReadInt(PatchFile, 0);
         public static string VersionName(int code) => "1." + code;
+        public static string PatchName(int code, int patch) => VersionName(code) + "." + patch;
 
         private static void ApplyVersion()
         {
@@ -182,17 +182,38 @@ namespace PicPair.EditorTools
         }
 
         /// <summary>
-        /// Bumps the build number, builds the APK and writes Builds/Android/version.json for the GitHub release.
+        /// New APK: bumps the build number, builds, writes Builds/Android/version.json. Then: Release/publish.sh apk.
         /// Release/notes.txt (optional): first line Vietnamese, second line English "what's new".
-        /// Then run Release/publish.sh to upload both files.
         /// </summary>
-        [MenuItem("PicPair/Build/Android Release (bump version)")]
+        [MenuItem("PicPair/Build/Android Release (new APK)")]
         public static void BuildRelease()
         {
             int code = ReleaseCode + 1;
             System.IO.Directory.CreateDirectory("Release");
             System.IO.File.WriteAllText(VersionFile, code + "\n");
+            System.IO.File.WriteAllText(PatchFile, "0\n");
             BuildAndroid();
+            WriteManifest(code, 0, null);
+            Debug.Log("[PicPair] Release " + VersionName(code) + " (code " + code + ") ready in Builds/Android.");
+        }
+
+        /// <summary>
+        /// Code-only update for phones that have the current APK: installs inside the game, no reinstall.
+        /// Writes Builds/Android/patch/*.dll.bytes + version.json. Then: Release/publish.sh patch.
+        /// Use a new APK instead after adding packages/plugins or changing engine settings.
+        /// </summary>
+        [MenuItem("PicPair/Build/Android Patch (code only)")]
+        public static void BuildPatch()
+        {
+            int code = ReleaseCode, patch = PatchNumber + 1;
+            System.IO.File.WriteAllText(PatchFile, patch + "\n");
+            var files = HotUpdateBuild.CompilePatch("Builds/Android/patch");
+            WriteManifest(code, patch, files);
+            Debug.Log("[PicPair] Patch " + PatchName(code, patch) + " ready in Builds/Android/patch.");
+        }
+
+        private static void WriteManifest(int code, int patch, string[] files)
+        {
             string vi = "", en = "";
             if (System.IO.File.Exists(NotesFile))
             {
@@ -200,17 +221,24 @@ namespace PicPair.EditorTools
                 if (lines.Length > 0) vi = lines[0].Trim();
                 if (lines.Length > 1) en = lines[1].Trim();
             }
+            string patchTag = "v" + PatchName(code, patch);
+            string fileList = files == null ? "" : string.Join(", ", System.Linq.Enumerable.Select(files, f => "\"" + Downloads + patchTag + "/" + f + "\""));
             var json = "{\n" +
                        "  \"code\": " + code + ",\n" +
                        "  \"version\": \"" + VersionName(code) + "\",\n" +
-                       "  \"apk\": \"https://github.com/Dev-GiaPhu/PicPair/releases/download/v" + VersionName(code) + "/PicPair.apk\",\n" +
+                       "  \"apk\": \"" + Downloads + "v" + VersionName(code) + "/PicPair.apk\",\n" +
+                       "  \"patch\": " + patch + ",\n" +
+                       "  \"patch_base\": " + code + ",\n" +
+                       "  \"patch_version\": \"" + PatchName(code, patch) + "\",\n" +
+                       "  \"patch_files\": [" + fileList + "],\n" +
                        "  \"notes_vi\": \"" + Escape(vi) + "\",\n" +
                        "  \"notes_en\": \"" + Escape(en) + "\"\n}\n";
+            System.IO.Directory.CreateDirectory("Builds/Android");
             System.IO.File.WriteAllText("Builds/Android/version.json", json, new UTF8Encoding(false));
-            Debug.Log("[PicPair] Release " + VersionName(code) + " (code " + code + ") ready in Builds/Android.");
         }
 
         private static string Escape(string s) => s.Replace("\\", "\\\\").Replace("\"", "\\\"");
+
         /// <summary>Batch: regenerate art then build Windows.</summary>
         public static void BatchArtAndBuild()
         {
