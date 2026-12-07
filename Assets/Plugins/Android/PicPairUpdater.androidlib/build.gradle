@@ -1,0 +1,13 @@
+apply plugin: 'com.android.library'
+
+// Adds what the in-game updater needs to hand a downloaded APK to the system installer:
+// a FileProvider (androidx.core is already part of the Unity app) and the install permission.
+android {
+    namespace "com.devgiaphu.picpair.updater"
+    compileSdk getProperty("unity.compileSdkVersion") as int
+    buildToolsVersion = getProperty("unity.buildToolsVersion")
+    defaultConfig {
+        minSdk getProperty("unity.minSdkVersion") as int
+        targetSdk getProperty("unity.targetSdkVersion") as int
+    }
+}

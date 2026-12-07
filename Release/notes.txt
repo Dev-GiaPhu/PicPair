@@ -1,0 +1,2 @@
+Game tự cập nhật: khi có bản mới, game sẽ hỏi và tải về.
+The game now updates itself: it asks when a new version is out.

@@ -107,7 +107,7 @@ namespace PicPair.EditorTools
         {
             PlayerSettings.companyName = "Dev-GiaPhu";
             PlayerSettings.productName = "PicPair";
-            PlayerSettings.bundleVersion = "0.1.0";
+            ApplyVersion();
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToPortrait = false;
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
@@ -144,6 +144,7 @@ namespace PicPair.EditorTools
         [MenuItem("PicPair/Build/Android APK")]
         public static void BuildAndroid()
         {
+            ApplyVersion();
             EditorUserBuildSettings.buildAppBundle = false;
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
@@ -156,6 +157,60 @@ namespace PicPair.EditorTools
             if (Application.isBatchMode && report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
         }
 
+        // ---- Releases (in-game updates, see Services/Updater.cs) ----
+        // Release/version.txt holds the build number of the last release ("2"). Each release bumps it by one;
+        // the phone compares it with its installed versionCode. Keep building on this PC: the APK must be signed
+        // with the same key (~/.android/debug.keystore) or Android refuses to install it over the old one.
+        private const string VersionFile = "Release/version.txt", NotesFile = "Release/notes.txt";
+
+        public static int ReleaseCode
+        {
+            get
+            {
+                if (System.IO.File.Exists(VersionFile) && int.TryParse(System.IO.File.ReadAllText(VersionFile).Trim(), out int c)) return c;
+                return 1;
+            }
+        }
+
+        public static string VersionName(int code) => "1." + code;
+
+        private static void ApplyVersion()
+        {
+            int code = ReleaseCode;
+            PlayerSettings.Android.bundleVersionCode = code;
+            PlayerSettings.bundleVersion = VersionName(code);
+        }
+
+        /// <summary>
+        /// Bumps the build number, builds the APK and writes Builds/Android/version.json for the GitHub release.
+        /// Release/notes.txt (optional): first line Vietnamese, second line English "what's new".
+        /// Then run Release/publish.sh to upload both files.
+        /// </summary>
+        [MenuItem("PicPair/Build/Android Release (bump version)")]
+        public static void BuildRelease()
+        {
+            int code = ReleaseCode + 1;
+            System.IO.Directory.CreateDirectory("Release");
+            System.IO.File.WriteAllText(VersionFile, code + "\n");
+            BuildAndroid();
+            string vi = "", en = "";
+            if (System.IO.File.Exists(NotesFile))
+            {
+                var lines = System.IO.File.ReadAllLines(NotesFile);
+                if (lines.Length > 0) vi = lines[0].Trim();
+                if (lines.Length > 1) en = lines[1].Trim();
+            }
+            var json = "{\n" +
+                       "  \"code\": " + code + ",\n" +
+                       "  \"version\": \"" + VersionName(code) + "\",\n" +
+                       "  \"apk\": \"https://github.com/Dev-GiaPhu/PicPair/releases/download/v" + VersionName(code) + "/PicPair.apk\",\n" +
+                       "  \"notes_vi\": \"" + Escape(vi) + "\",\n" +
+                       "  \"notes_en\": \"" + Escape(en) + "\"\n}\n";
+            System.IO.File.WriteAllText("Builds/Android/version.json", json, new UTF8Encoding(false));
+            Debug.Log("[PicPair] Release " + VersionName(code) + " (code " + code + ") ready in Builds/Android.");
+        }
+
+        private static string Escape(string s) => s.Replace("\\", "\\\\").Replace("\"", "\\\"");
         /// <summary>Batch: regenerate art then build Windows.</summary>
         public static void BatchArtAndBuild()
         {

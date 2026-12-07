@@ -78,6 +78,7 @@ namespace PicPair.UI
             BuildUi();
 
             if (Arg("-picpair-shots") is string shots) { Application.runInBackground = true; touring = true; StartCoroutine(Screenshots(shots)); }
+            else if (Updater.Supported) StartCoroutine(Updater.Check(rel => Dialog.Create<UpdateDialog>().Setup(rel)));
         }
 
         private GameObject canvasGo;
