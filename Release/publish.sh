@@ -12,7 +12,7 @@ TOKEN=${GITHUB_TOKEN:-$(printf 'protocol=https\nhost=github.com\n\n' | git crede
 API=https://api.github.com/repos/$REPO
 AUTH=(-H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json")
 BRANCH=$(git rev-parse --abbrev-ref HEAD)
-NOTES=$(head -n 1 Release/notes.txt 2>/dev/null | sed 's/\/\\/g; s/"/\\"/g' || true)
+NOTES=$(head -n 1 Release/notes.txt 2>/dev/null | tr -d '\r' | tr -d '"' | tr -d '\\' || true)
 RESP=$(curl -sS "${AUTH[@]}" -X POST "$API/releases" \
   -d "{\"tag_name\":\"$TAG\",\"target_commitish\":\"$BRANCH\",\"name\":\"PicPair $TAG\",\"body\":\"$NOTES\",\"make_latest\":\"true\"}")
 ID=$(printf '%s' "$RESP" | sed -n 's/^  "id": \([0-9]*\),$/\1/p' | head -n 1)
