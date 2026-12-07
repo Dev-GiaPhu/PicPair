@@ -402,7 +402,7 @@ namespace PicPair.UI
 
     public sealed class PauseDialog : Dialog
     {
-        protected override Vector2 Size => new Vector2(820, 760);
+        protected override Vector2 Size => new Vector2(820, 880);
         public Action OnResume, OnRestart, OnLevels, OnHome;
 
         protected override void Build()
@@ -414,6 +414,12 @@ namespace PicPair.UI
             Add(col.transform, "yellow", "restart", "retry", () => { Close(); OnRestart?.Invoke(); });
             Add(col.transform, "blue", "levels", "star", () => { Close(); OnLevels?.Invoke(); });
             Add(col.transform, "purple", "settings", "gear", () => Create<SettingsDialog>());
+            Add(col.transform, "red", "main_menu", "home", () =>
+            {
+                // leaving drops the level in progress, so ask first
+                var c = Create<ConfirmDialog>();
+                c.Setup(Loc.T("leave_level"), () => { App.I.CloseAllDialogs(); App.I.Show(App.I.Menu); });
+            });
             Closed += () => OnResume?.Invoke();
         }
 

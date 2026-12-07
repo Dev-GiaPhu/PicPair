@@ -48,6 +48,8 @@ namespace PicPair.Services
             ["resume"] = ("Resume", "Tiếp tục"),
             ["restart"] = ("Restart", "Chơi lại"),
             ["home"] = ("Home", "Trang chủ"),
+            ["main_menu"] = ("Main menu", "Về menu chính"),
+            ["leave_level"] = ("Go back to the main menu? Progress in this level will be lost.", "Về menu chính? Tiến độ của màn đang chơi sẽ mất."),
             ["next"] = ("Next", "Màn tiếp"),
             ["retry"] = ("Retry", "Thử lại"),
             ["win_title"] = ("Level Clear!", "Qua màn!"),
