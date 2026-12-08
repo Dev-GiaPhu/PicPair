@@ -49,6 +49,7 @@ namespace PicPair.Game
         private int dragPointer;
         private Vector2 dragTarget;
         private Vector2 grabOffset;
+        private bool touchLift;
         private int hoverRow = int.MinValue, hoverCol;
 
         private sealed class PieceView
@@ -339,8 +340,10 @@ namespace PicPair.Game
             var grab = (centre - press) * (DragScale / Mathf.Max(0.01f, now));
             float hx = v.Piece.Cols * cell * 0.5f * DragScale, hy = v.Piece.Rows * cell * 0.5f * DragScale;
             grabOffset = new Vector2(Mathf.Clamp(grab.x, -hx, hx), Mathf.Clamp(grab.y, -hy, hy));
-            // On a phone the block floats just above the finger instead, so the finger doesn't hide it.
-            if (IsTouch(e)) grabOffset = new Vector2(0, hy + cell * 0.9f);
+            // On a phone the block floats just above the finger instead, so the finger doesn't hide it
+            // (the lift shrinks near the bottom of the screen, see TouchLift).
+            touchLift = IsTouch(e);
+            if (touchLift) grabOffset = new Vector2(0, hy + cell * 0.9f);
             BeginDrag(slot);
             dragPointer = e.pointerId;
             dragTarget = ToDragLocal(e);
@@ -370,7 +373,30 @@ namespace PicPair.Game
         private Vector2 ToDragLocal(PointerEventData e)
         {
             RectTransformUtility.ScreenPointToLocalPointInRectangle(dragLayer, e.position, e.pressEventCamera, out var local);
+            if (touchLift) return local + new Vector2(0, TouchLift(local.y));
             return local + grabOffset;
+        }
+
+        /// <summary>
+        /// How far the dragged block floats above the finger. On a short (landscape) screen the full lift would
+        /// keep the block off the bottom rows, since the finger can't go below the screen edge. So the lift
+        /// shrinks as the finger nears the bottom: a finger a little above the edge puts the block's lowest
+        /// cells on the board's bottom row. Higher up the block keeps the full lift.
+        /// </summary>
+        private float TouchLift(float fingerY)
+        {
+            float full = grabOffset.y;
+            if (dragging == null) return full;
+            // block centre that puts its lowest cells on the board's bottom row
+            float boardBottom = dragLayer.InverseTransformPoint(boardRt.TransformPoint(
+                new Vector2(0, Centre(BlockBoard.Size - 1, 0).y - cell * 0.5f))).y;
+            float centreOnBottomRow = boardBottom + dragging.Piece.Rows * cell * 0.5f;
+            // lowest spot a finger comfortably reaches (clear of the iOS home bar)
+            float lowestFinger = dragLayer.rect.yMin + cell * 0.9f;
+            float low = centreOnBottomRow - lowestFinger;
+            if (low >= full) return full;
+            float t = Mathf.Clamp01((fingerY - lowestFinger) / Mathf.Max(1f, full - low + cell));
+            return Mathf.Lerp(Mathf.Max(0f, low), full, t);
         }
 
         private const float DragScale = 1.06f;
@@ -795,6 +821,7 @@ namespace PicPair.Game
         {
             if (pieces[0] == null) return;
             grabOffset = Vector2.zero;
+            touchLift = false;
             BeginDrag(0);
             Vector2 centre = (Centre(6, 3) + Centre(7, 3)) / 2f + new Vector2(cell * 0.18f, cell * 0.32f);
             Vector3 world = boardRt.TransformPoint(centre);
