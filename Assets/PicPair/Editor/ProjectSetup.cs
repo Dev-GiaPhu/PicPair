@@ -159,6 +159,29 @@ namespace PicPair.EditorTools
             if (Application.isBatchMode && report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
         }
 
+        /// <summary>
+        /// Xcode project for iOS (game code compiled in, no HybridCLR). Output: Builds/iOS, or the folder after
+        /// -picpair-out on the command line. The IPA is built from it by the PicPair-ios repo's GitHub Action.
+        /// </summary>
+        [MenuItem("PicPair/Build/iOS (Xcode project)")]
+        public static void BuildIOS()
+        {
+            ApplyVersion();
+            HotUpdateBuild.Ensure(false);
+            var args = System.Environment.GetCommandLineArgs();
+            int i = System.Array.IndexOf(args, "-picpair-out");
+            string output = i >= 0 && i + 1 < args.Length ? args[i + 1] : "Builds/iOS";
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = output,
+                target = BuildTarget.iOS,
+                options = BuildOptions.None
+            });
+            Debug.Log("[PicPair] iOS build: " + report.summary.result + " -> " + output);
+            if (Application.isBatchMode && report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
+        }
+
         // ---- Releases (updates in the game, see Boot/Boot.cs) ----
         // Release/version.txt: build number of the last APK ("3"). Release/patch.txt: the last code patch on top of it.
         // An APK release needs a one-tap reinstall on the phone; a patch (game code only) installs inside the game.
