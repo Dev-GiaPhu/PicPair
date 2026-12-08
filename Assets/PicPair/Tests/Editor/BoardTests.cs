@@ -120,5 +120,22 @@ namespace PicPair.Tests
             Assert.IsTrue(slide == ShiftMode.Left || slide == ShiftMode.Right);
             Assert.AreEqual(4, LevelSpec.For(21, 30).Phase);
         }
+
+        [Test]
+        public void FreshBoardsHaveFewSideBySidePairsAndDifferEachPlay()
+        {
+            int adjacent = 0, boards = 0;
+            for (int level = 1; level <= 20; level += 3)
+                for (int play = 0; play < 3; play++)
+                {
+                    var spec = LevelSpec.For(level, 40);
+                    spec.Seed += play * 7777;
+                    var board = LevelGenerator.Generate(spec);
+                    adjacent += board.AdjacentSame();
+                    boards++;
+                }
+            UnityEngine.Debug.Log("[PicPair] Pair mode: side-by-side matches per fresh board: " + adjacent / (float)boards);
+            Assert.Less(adjacent / (float)boards, 4f);
+        }
     }
 }

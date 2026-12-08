@@ -61,7 +61,7 @@ namespace PicPair.UI
 
             var newSet = UIKit.Button(side, "green", "new_set", "plus", new Vector2(440, 120), NewSet, 44);
             ((RectTransform)newSet.transform).Place(new Vector2(0.5f, 0), new Vector2(0, 90), new Vector2(440, 120), new Vector2(0.5f, 0));
-            var note = UIKit.LocText(side, "photos_info", 26, new Color(UIKit.Ink.r, UIKit.Ink.g, UIKit.Ink.b, 0.6f));
+            var note = UIKit.LocText(side, "photos_info", 26, new Color(UIKit.Ink.r, UIKit.Ink.g, UIKit.Ink.b, 0.6f)).Body();
             note.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 36), new Vector2(440, 50), new Vector2(0.5f, 0));
 
             // Right: the chosen set
@@ -77,14 +77,13 @@ namespace PicPair.UI
             namePlate.pivot = new Vector2(0.5f, 1);
             namePlate.offsetMin = new Vector2(0, -110);
             namePlate.offsetMax = new Vector2(0, 0);
-            setName = UIKit.Text(namePlate, "", 52, Color.white, Art.SoftMaterial, TextAlignmentOptions.Left);
-            setName.rectTransform.Stretch(40, 760, 0, 6);
+            // Name on top, photo count under it: both fit left of the buttons even on narrow (4:3) screens.
+            setName = UIKit.Text(namePlate, "", 46, Color.white, Art.SoftMaterial, TextAlignmentOptions.BottomLeft);
+            setName.rectTransform.Stretch(36, 560, 4, 46);
             setName.textWrappingMode = TextWrappingModes.NoWrap;
             setName.overflowMode = TextOverflowModes.Ellipsis;
-            countText = UIKit.Text(namePlate, "", 34, UIKit.Gold, Art.SoftMaterial, TextAlignmentOptions.Right);
-            countText.rectTransform.Stretch(0, 560, 0, 6);
-            countText.rectTransform.anchorMin = new Vector2(1, 0);
-            countText.rectTransform.offsetMin = new Vector2(-760, 0);
+            countText = UIKit.Text(namePlate, "", 28, UIKit.Gold, Art.SoftMaterial, TextAlignmentOptions.TopLeft);
+            countText.rectTransform.Stretch(38, 560, 62, 6);
             var add = UIKit.Button(namePlate, "green", "add_photo", "plus", new Vector2(270, 96), AddPhotos, 34);
             ((RectTransform)add.transform).Place(new Vector2(1, 0.5f), new Vector2(-270, 0), new Vector2(270, 96), new Vector2(1, 0.5f));
             var rename = UIKit.Button(namePlate, "yellow", "rename", null, new Vector2(150, 96), Rename, 32);

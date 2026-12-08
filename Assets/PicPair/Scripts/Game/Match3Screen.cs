@@ -48,11 +48,11 @@ namespace PicPair.Game
 
             // Moves left: the main resource in this mode, so it sits in the middle and is big.
             var movesPill = UIKit.Img(top, Art.Ui("pill_dark"), "Moves", true).rectTransform;
-            movesPill.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(360, 120));
+            movesPill.Place(new Vector2(0.5f, 0.5f), new Vector2(-20, 0), new Vector2(310, 120));
             var ml = UIKit.LocText(movesPill, "moves", 32, new Color(1, 1, 1, 0.8f), Art.SoftMaterial, TextAlignmentOptions.Left);
-            ml.rectTransform.Stretch(34, 170, 0, 6);
+            ml.rectTransform.Stretch(30, 150, 0, 6);
             movesText = UIKit.Text(movesPill, "0", 72, UIKit.Gold, Art.TitleMaterial, TextAlignmentOptions.Right);
-            movesText.rectTransform.Stretch(170, 34, 0, 8);
+            movesText.rectTransform.Stretch(140, 30, 0, 8);
             movesText.textWrappingMode = TextWrappingModes.NoWrap;
 
             // Score with a star bar
@@ -125,9 +125,12 @@ namespace PicPair.Game
             extras = StartExtra;
 
             spec = M3Spec.For(level, Pictures.Available);
+            // A new layout and new pictures every time, even when replaying the same level.
+            spec.Seed = Pictures.NewSeed(level);
             var model = new M3Board(spec.Rows, spec.Cols, spec.Types, spec.Seed);
             model.Fill();
-            if (spec.Goal == M3Goal.Ice) model.AddIce(spec.IceCount, 1, spec.IceDouble);
+            if (spec.Goal == M3Goal.Ice) model.AddIce(spec.IceCount, spec.IceDouble);
+            if (spec.Goal == M3Goal.Lock) model.AddLocks(spec.LockCount, spec.LockDouble);
             moves = spec.Moves;
             bool[] photo;
             (pictures, photo) = Pictures.Pick(spec.Types, spec.Seed);
@@ -164,8 +167,9 @@ namespace PicPair.Game
             string title = null, desc = null, tile = "tile_base";
             if (!seen.Contains(200)) { id = 200; title = "m3_title"; desc = "m3_tip"; }
             else if (spec.Goal == M3Goal.Collect && !seen.Contains(201)) { id = 201; title = "goal_collect"; desc = "m3_collect_tip"; }
-            else if (spec.Goal == M3Goal.Ice && !seen.Contains(202)) { id = 202; title = "goal_ice"; desc = "m3_ice_tip"; tile = "tile_ice"; }
-            else if (level >= 4 && !seen.Contains(203)) { id = 203; title = "m3_specials"; desc = "m3_specials_tip"; }
+            else if (spec.Goal == M3Goal.Ice && !seen.Contains(204)) { id = 204; title = "goal_ice"; desc = "m3_block_tip"; tile = "demo_m3_ice"; }
+            else if (spec.Goal == M3Goal.Lock && !seen.Contains(205)) { id = 205; title = "goal_lock"; desc = "m3_lock_tip"; tile = "demo_m3_lock"; }
+            else if (level >= 4 && !seen.Contains(206)) { id = 206; title = "m3_specials"; desc = "m3_specials_tip"; tile = "demo_specials"; }
             if (id < 0) return false;
             seen.Add(id);
             SaveSystem.Save();
@@ -197,12 +201,21 @@ namespace PicPair.Game
                     var tile = UIKit.Img(row, Art.Tile("tile_base"), "Tile");
                     tile.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(60, 0), new Vector2(100, 114));
                     pic = UIKit.Img(tile.transform, pictures[type], "Pic");
-                    pic.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 9), new Vector2(92, 92));
+                    pic.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 9), new Vector2(80, 80));
                 }
                 else
                 {
-                    pic = UIKit.Img(row, spec.Goal == M3Goal.Ice ? Art.Tile("tile_ice") : Art.Ui("star_full"), "Icon");
-                    pic.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(60, 0), new Vector2(100, 110));
+                    string icon = spec.Goal == M3Goal.Ice ? "tile_iceblock" : spec.Goal == M3Goal.Lock ? "tile_base" : null;
+                    pic = UIKit.Img(row, icon != null ? Art.Tile(icon) : Art.Ui("star_full"), "Icon");
+                    pic.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(60, 0), new Vector2(100, 114));
+                    if (spec.Goal == M3Goal.Lock)
+                    {
+                        // a locked picture tile: the first picture of the level under a padlock
+                        var face = UIKit.Img(pic.transform, pictures[0], "Pic");
+                        face.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 9), new Vector2(80, 80));
+                        var lk = UIKit.Img(pic.transform, Art.Tile("tile_lock"), "Lock");
+                        lk.rectTransform.Stretch();
+                    }
                 }
                 var text = UIKit.Text(row, "", spec.Goal == M3Goal.Score ? 36 : 52, Color.white, Art.TitleMaterial, TextAlignmentOptions.Right);
                 text.rectTransform.Stretch(110, 6, 0, 4);
@@ -212,7 +225,7 @@ namespace PicPair.Game
                 check.gameObject.SetActive(false);
                 goalRows.Add((type, text, check));
             }
-            goalTitle.text = Loc.T(spec.Goal == M3Goal.Score ? "goal_score" : spec.Goal == M3Goal.Ice ? "goal_ice" : "goal_collect");
+            goalTitle.text = Loc.T(spec.Goal == M3Goal.Score ? "goal_score" : spec.Goal == M3Goal.Ice ? "goal_ice" : spec.Goal == M3Goal.Lock ? "goal_lock" : "goal_collect");
         }
 
         private int Remaining(int index)
@@ -221,6 +234,7 @@ namespace PicPair.Game
             {
                 case M3Goal.Score: return Mathf.Max(0, spec.TargetScore - score);
                 case M3Goal.Ice: return board.Model != null ? board.Model.IceLeft : 0;
+                case M3Goal.Lock: return board.Model != null ? board.Model.LockLeft : 0;
                 default:
                     int t = spec.CollectTypes[index];
                     int got = board.Collected != null && t < board.Collected.Length ? board.Collected[t] : 0;
@@ -447,6 +461,9 @@ namespace PicPair.Game
 
         public void DebugPlayMove() => board.DebugPlayAnyMove();
         public void DebugHint() => board.ShowHint();
+        public void DebugSpecials() => board.DebugSpecials();
+        public bool DebugBusy => board.Busy;
+        public void DebugBlast(M3Special kind) => board.DebugBlast(kind);
         public void DebugWin() { if (board.Model != null && !ending) OnWin(); }
     }
 }

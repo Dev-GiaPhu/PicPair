@@ -12,7 +12,8 @@ namespace PicPair.Services
     /// </summary>
     public sealed class AudioFx : MonoBehaviour
     {
-        private const int Rate = 44100;
+        /// <summary>Clips are made at the device output rate so nothing gets resampled (Macs often run at 48 kHz).</summary>
+        private static int Rate = 44100;
         public static AudioFx Instance { get; private set; }
         public static readonly Dictionary<Sfx, AudioClip> Override = new Dictionary<Sfx, AudioClip>();
 
@@ -33,6 +34,8 @@ namespace PicPair.Services
 
         private void Build()
         {
+            int outRate = AudioSettings.outputSampleRate;
+            Rate = outRate >= 8000 ? outRate : 44100;
             voices = new AudioSource[10];
             for (int i = 0; i < voices.Length; i++)
             {
@@ -41,7 +44,8 @@ namespace PicPair.Services
             }
             music = gameObject.AddComponent<AudioSource>();
             music.loop = true;
-            music.volume = 0.32f;
+            music.volume = MusicVolume;
+            music.priority = 0; // never let a burst of effects steal the music voice
             music.playOnAwake = false;
 
             clips[Sfx.Click] = Make("click", 0.06f, t => Tone(t, 900, 0.06f, 0.5f) * Env(t, 0.002f, 0.06f));
@@ -104,8 +108,16 @@ namespace PicPair.Services
         public static void MusicDuck(bool duck)
         {
             if (Instance == null) return;
-            Instance.music.volume = duck ? 0.12f : 0.32f;
+            Instance.music.volume = duck ? MusicDuckVolume : MusicVolume;
         }
+
+        /// <summary>
+        /// Music volume. The clip itself is normalised to <see cref="MusicPeak"/>, so this sits the tune
+        /// roughly 8 dB behind the effects on a phone speaker: clearly audible, but effects still cut through.
+        /// </summary>
+        private const float MusicVolume = 0.75f;
+        private const float MusicDuckVolume = 0.3f;
+        private const float MusicPeak = 0.9f;
 
         // ------------------------------------------------------------ synthesis
 
@@ -149,17 +161,17 @@ namespace PicPair.Services
             return clip;
         }
 
-        /// <summary>A light, looping pentatonic tune: 8 bars at 112 BPM.</summary>
+        /// <summary>A calm, looping pentatonic tune: 8 bars at 88 BPM, melody in quarter notes.</summary>
         private static AudioClip MakeMusic()
         {
-            const float bpm = 112f;
+            const float bpm = 88f;
             float beat = 60f / bpm;
             int bars = 8;
             float seconds = bars * 4 * beat;
             int n = Mathf.CeilToInt(seconds * Rate);
             var data = new float[n];
 
-            float[] scale = { 523.25f, 587.33f, 659.25f, 783.99f, 880f, 1046.5f };
+            float[] scale = { 261.63f, 293.66f, 329.63f, 392f, 440f, 523.25f };
             int[] melody = { 0, 2, 4, 2, 3, 2, 1, -1, 2, 3, 4, 5, 4, 2, 3, -1, 4, 3, 2, 0, 1, 2, 0, -1, 2, 4, 5, 4, 3, 1, 0, -1 };
             float[] bass = { 130.81f, 110f, 87.31f, 98f, 130.81f, 110f, 87.31f, 98f };
             float[][] chords =
@@ -172,24 +184,33 @@ namespace PicPair.Services
             {
                 float t = i / (float)Rate;
                 float s = 0;
-                // melody: 8th notes
-                int step = (int)(t / (beat / 2));
+                // melody: quarter notes, one octave up (C5-C6) so phone speakers, which barely reproduce
+                // anything under ~400 Hz, can actually play it
+                int step = (int)(t / beat);
                 int note = melody[step % melody.Length];
-                float u = t - step * (beat / 2);
-                if (note >= 0) s += Pluck(u, scale[note], 0) * 0.55f;
+                float u = t - step * beat;
+                if (note >= 0) s += Pluck(u, scale[note] * 2f, 0) * 0.55f;
                 // bass: quarter notes
                 int bstep = (int)(t / beat);
                 float bu = t - bstep * beat;
                 float bf = bass[(bstep / 4) % bass.Length];
-                s += 0.18f * Mathf.Exp(-bu * 5f) * Mathf.Min(1, bu * 200) * Mathf.Sin(2 * Mathf.PI * bf * bu);
-                // pad
+                // overtones let small speakers "imply" the low note even when the fundamental is lost
+                float bw = Mathf.Sin(2 * Mathf.PI * bf * bu) + 0.6f * Mathf.Sin(4 * Mathf.PI * bf * bu) + 0.3f * Mathf.Sin(6 * Mathf.PI * bf * bu);
+                s += 0.2f * Mathf.Exp(-bu * 2.5f) * Mathf.Min(1, bu * 200) * bw;
+                // pad, an octave up for the same reason
                 var chord = chords[(bstep / 4) % chords.Length];
-                foreach (var cf in chord) s += 0.025f * Mathf.Sin(2 * Mathf.PI * cf * t);
-                // soft shaker on off-beats
-                float hu = t - Mathf.Floor(t / (beat / 2)) * (beat / 2);
-                if (step % 2 == 1) s += Noise() * 0.035f * Mathf.Exp(-hu * 40f);
-                data[i] = Mathf.Clamp(s, -1f, 1f);
+                foreach (var cf in chord) s += 0.025f * Mathf.Sin(4 * Mathf.PI * cf * t);
+                // very soft shaker on the off-beats
+                int half = (int)(t / (beat / 2));
+                float hu = t - half * (beat / 2);
+                if (half % 2 == 1) s += Noise() * 0.02f * Mathf.Exp(-hu * 40f);
+                data[i] = s;
             }
+            // normalise: the raw mix peaks around 0.4, which left the music far quieter than the effects
+            float peak = 0f;
+            for (int i = 0; i < n; i++) peak = Mathf.Max(peak, Mathf.Abs(data[i]));
+            float gain = peak > 0.0001f ? MusicPeak / peak : 1f;
+            for (int i = 0; i < n; i++) data[i] = Mathf.Clamp(data[i] * gain, -1f, 1f);
             var clip = AudioClip.Create("music", n, 1, Rate, false);
             clip.SetData(data, 0);
             return clip;

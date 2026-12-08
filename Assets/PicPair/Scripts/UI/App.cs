@@ -20,6 +20,7 @@ namespace PicPair.UI
 
         public RectTransform ScreensRoot { get; private set; }
         public RectTransform DialogRoot { get; private set; }
+        public RectTransform FxRoot { get; private set; }
         public RectTransform OverlayRoot { get; private set; }
         public RectTransform CanvasRect { get; private set; }
         public PhotoStore Photos { get; private set; }
@@ -28,14 +29,15 @@ namespace PicPair.UI
         public LevelMapScreen Levels { get; private set; }
         public GameScreen Game { get; private set; }
         public Match3Screen Match3 { get; private set; }
+        public BlockScreen Blocks { get; private set; }
         public PhotosScreen PhotosPage { get; private set; }
 
         private ScreenBase current;
         private readonly List<Dialog> dialogs = new List<Dialog>();
         private RawImage bgPattern;
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        private static void Boot()
+        /// <summary>Called by PicPair.Boot once the game code is loaded.</summary>
+        public static void Boot()
         {
             if (I != null) return;
             var go = new GameObject("PicPair");
@@ -79,6 +81,24 @@ namespace PicPair.UI
         }
 
         private GameObject canvasGo;
+        private CanvasScaler scaler;
+        private const float MinUiWidth = 1440f, UiHeight = 1080f;
+        private const int MinWindowW = 1024, MinWindowH = 600;
+
+        private void UpdateScale()
+        {
+            if (scaler == null || Screen.width <= 0 || Screen.height <= 0) return;
+            float k = Mathf.Min(Screen.height / UiHeight, Screen.width / MinUiWidth);
+            if (!Mathf.Approximately(scaler.scaleFactor, k)) scaler.scaleFactor = k;
+        }
+
+        /// <summary>Desktop: a window dragged smaller than 1024x600 snaps back, so nothing gets cramped.</summary>
+        private void KeepMinimumWindow()
+        {
+            if (Application.isMobilePlatform || Application.isEditor || Screen.fullScreenMode != FullScreenMode.Windowed) return;
+            if (Screen.width >= MinWindowW && Screen.height >= MinWindowH) return;
+            Screen.SetResolution(Mathf.Max(Screen.width, MinWindowW), Mathf.Max(Screen.height, MinWindowH), FullScreenMode.Windowed);
+        }
 
         private void BuildUi()
         {
@@ -88,7 +108,9 @@ namespace PicPair.UI
             Levels = ScreenBase.Create<LevelMapScreen>(ScreensRoot);
             Game = ScreenBase.Create<GameScreen>(ScreensRoot);
             Match3 = ScreenBase.Create<Match3Screen>(ScreensRoot);
+            Blocks = ScreenBase.Create<BlockScreen>(ScreensRoot);
             PhotosPage = ScreenBase.Create<PhotosScreen>(ScreensRoot);
+            Tween.PauseWhen = IsPausedTarget;
             current = null;
             Show(Menu, false);
         }
@@ -116,6 +138,8 @@ namespace PicPair.UI
             int photoIdx = System.Array.IndexOf(args, "-picpair-photo");
             var d = SaveSystem.Data;
             string backup = JsonUtility.ToJson(d); // the tour must not change the real save
+            // Real mouse/touch input is ignored during the tour, so a click on the window can't change the shots.
+            if (EventSystem.current != null) EventSystem.current.enabled = false;
             PhotoSet tourSet = null;
             if (photoIdx >= 0 && photoIdx + 1 < args.Length)
             {
@@ -185,8 +209,91 @@ namespace PicPair.UI
             yield return wait;
             CloseAllDialogs();
             d.seenTips.Add(201);
-            d.seenTips.Add(202);
-            d.seenTips.Add(203);
+            if (!quick)
+            {
+                // New obstacles and specials: each one's first-time tip, then the board.
+                foreach (var (lv, name) in new[] { (3, "lock"), (6, "ice"), (4, "specials") })
+                {
+                    OpenLevel(GameMode.Match3, lv);
+                    yield return new WaitForSecondsRealtime(2.6f);
+                    ScreenCapture.CaptureScreenshot(P("20_m3_" + name + "_tip"));
+                    yield return wait;
+                    CloseAllDialogs();
+                    yield return new WaitForSecondsRealtime(0.8f);
+                    ScreenCapture.CaptureScreenshot(P("20_m3_" + name + "_board"));
+                    yield return wait;
+                }
+                Match3.DebugSpecials();
+                yield return new WaitForSecondsRealtime(0.6f);
+                ScreenCapture.CaptureScreenshot(P("20_m3_specials_on_board"));
+                yield return wait;
+                foreach (var kind in new[] { Core.M3Special.LineH, Core.M3Special.Bomb, Core.M3Special.Rainbow })
+                {
+                    while (Match3.DebugBusy) yield return null;
+                    yield return new WaitForSecondsRealtime(0.5f);
+                    Match3.DebugBlast(kind);
+                    yield return new WaitForSecondsRealtime(0.14f);
+                    ScreenCapture.CaptureScreenshot(P("20_m3_blast_" + kind));
+                    yield return new WaitForSecondsRealtime(1f);
+                }
+                foreach (var lv in new[] { 24, 27 })
+                {
+                    // later levels: thick ice blocks and gold double locks
+                    OpenLevel(GameMode.Match3, lv);
+                    yield return new WaitForSecondsRealtime(2.6f);
+                    ScreenCapture.CaptureScreenshot(P("20_m3_level" + lv));
+                    yield return wait;
+                }
+            }
+            d.seenTips.Add(204);
+            d.seenTips.Add(205);
+            d.seenTips.Add(206);
+
+            // Block mode: first-time tip, a fresh game, a drag with the clear preview, the clear, pause, game over.
+            OpenLevel(GameMode.Block, 1);
+            yield return new WaitForSecondsRealtime(2.4f);
+            ScreenCapture.CaptureScreenshot(P("30_block_tip"));
+            yield return wait;
+            CloseAllDialogs();
+            yield return new WaitForSecondsRealtime(1.0f);
+            ScreenCapture.CaptureScreenshot(P("31_block_start"));
+            yield return wait;
+            if (!quick)
+            {
+                Blocks.DebugSetup();
+                yield return wait;
+                Blocks.DebugHover();
+                yield return new WaitForSecondsRealtime(0.5f);
+                ScreenCapture.CaptureScreenshot(P("32_block_preview"));
+                yield return wait;
+                Blocks.DebugDrop();
+                yield return new WaitForSecondsRealtime(0.16f);
+                ScreenCapture.CaptureScreenshot(P("33_block_clear"));
+                yield return new WaitForSecondsRealtime(1.2f);
+                ScreenCapture.CaptureScreenshot(P("34_block_after"));
+                yield return wait;
+                Blocks.OnBack();
+                yield return wait;
+                ScreenCapture.CaptureScreenshot(P("35_block_pause"));
+                yield return wait;
+                CloseAllDialogs();
+                yield return new WaitForSecondsRealtime(0.5f);
+                Blocks.DebugGameOver();
+                yield return new WaitForSecondsRealtime(2.8f);
+                ScreenCapture.CaptureScreenshot(P("36_block_over"));
+                yield return wait;
+                CloseAllDialogs();
+                LeaderboardDialog.LastMode = GameMode.Block;
+                Dialog.Create<LeaderboardDialog>();
+                yield return wait;
+                ScreenCapture.CaptureScreenshot(P("37_block_leaderboard"));
+                yield return wait;
+                CloseAllDialogs();
+                Show(Menu);
+                yield return wait;
+                ScreenCapture.CaptureScreenshot(P("38_menu_after"));
+                yield return wait;
+            }
             OpenLevel(GameMode.Match3, 5);
             yield return new WaitForSecondsRealtime(2.5f);
             ScreenCapture.CaptureScreenshot(P("18_m3_collect"));
@@ -196,10 +303,16 @@ namespace PicPair.UI
                 Match3.DebugPlayMove();
                 yield return new WaitForSecondsRealtime(0.3f);
                 ScreenCapture.CaptureScreenshot(P("19_m3_move"));
+                // Settings opened mid-cascade: the board must hold still and effects stay under the dialog.
+                Dialog.Create<SettingsDialog>();
+                yield return new WaitForSecondsRealtime(1.5f);
+                ScreenCapture.CaptureScreenshot(P("19b_m3_settings_mid_move"));
+                yield return new WaitForSecondsRealtime(0.2f);
+                CloseAllDialogs();
                 yield return new WaitForSecondsRealtime(2.5f);
                 OpenLevel(GameMode.Match3, 9);
                 yield return new WaitForSecondsRealtime(2.5f);
-                ScreenCapture.CaptureScreenshot(P("20_m3_ice"));
+                ScreenCapture.CaptureScreenshot(P("20_m3_level9"));
                 yield return wait;
                 Match3.DebugWin();
                 yield return new WaitForSecondsRealtime(2.6f);
@@ -277,6 +390,8 @@ namespace PicPair.UI
             }
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = Art.Theme.Background;
+            // Without a listener nothing is heard at all (the scene camera has none).
+            if (FindFirstObjectByType<AudioListener>() == null) cam.gameObject.AddComponent<AudioListener>();
         }
 
         private static void EnsureEventSystem()
@@ -298,11 +413,11 @@ namespace PicPair.UI
             var canvas = go.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.pixelPerfect = false;
-            var scaler = go.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920, 1080);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 1f;
+            // Scale so the layout always has at least 1080 units of height and 1440 of width (4:3): wide
+            // screens get extra width, narrow windows shrink the whole UI instead of cutting it off.
+            scaler = go.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+            UpdateScale();
             go.AddComponent<GraphicRaycaster>();
             CanvasRect = (RectTransform)go.transform;
 
@@ -310,24 +425,38 @@ namespace PicPair.UI
             var bg = UIKit.Img(CanvasRect, Art.Ui("white"), "BG", false, Art.Theme.Background);
             bg.preserveAspect = false;
             bg.rectTransform.Stretch();
-            var patRt = UIKit.Rect("Pattern", CanvasRect).Stretch();
-            bgPattern = patRt.gameObject.AddComponent<RawImage>();
-            var pat = Art.Ui("bg_pattern");
-            if (pat != null) bgPattern.texture = pat.texture;
-            bgPattern.raycastTarget = false;
-            var vig = UIKit.Img(CanvasRect, Art.Ui("vignette"), "Vignette", false, new Color(1, 1, 1, 0.9f));
-            vig.preserveAspect = false;
-            vig.rectTransform.Stretch();
+            if (Art.Theme.Light && Art.Ui("bg_soft") is Sprite soft)
+            {
+                // Light styles: pastel blobs, no pattern or vignette.
+                var blobs = UIKit.Img(CanvasRect, soft, "Blobs", false);
+                blobs.preserveAspect = false;
+                blobs.rectTransform.Stretch();
+                bgPattern = null;
+            }
+            else
+            {
+                var patRt = UIKit.Rect("Pattern", CanvasRect).Stretch();
+                bgPattern = patRt.gameObject.AddComponent<RawImage>();
+                var pat = Art.Ui("bg_pattern");
+                if (pat != null) bgPattern.texture = pat.texture;
+                bgPattern.raycastTarget = false;
+                var vig = UIKit.Img(CanvasRect, Art.Ui("vignette"), "Vignette", false, new Color(1, 1, 1, 0.9f));
+                vig.preserveAspect = false;
+                vig.rectTransform.Stretch();
+            }
 
             var safe = UIKit.Rect("Safe", CanvasRect).Stretch();
             safe.gameObject.AddComponent<SafeArea>();
             ScreensRoot = UIKit.Rect("Screens", safe).Stretch();
+            FxRoot = UIKit.Rect("Fx", CanvasRect).Stretch();
             DialogRoot = UIKit.Rect("Dialogs", CanvasRect).Stretch();
             OverlayRoot = UIKit.Rect("Overlay", CanvasRect).Stretch();
         }
 
         private void Update()
         {
+            UpdateScale();
+            KeepMinimumWindow();
             if (bgPattern != null && bgPattern.texture != null)
             {
                 var size = CanvasRect.rect.size;
@@ -368,7 +497,12 @@ namespace PicPair.UI
         public void OpenLevel(GameMode mode, int level)
         {
             LeaderboardDialog.LastMode = mode;
-            if (mode == GameMode.Match3)
+            if (mode == GameMode.Block)
+            {
+                Show(Blocks);
+                Blocks.NewGame();
+            }
+            else if (mode == GameMode.Match3)
             {
                 Show(Match3);
                 Match3.StartLevel(level);
@@ -392,6 +526,16 @@ namespace PicPair.UI
         internal void Register(Dialog d) => dialogs.Add(d);
         internal void Unregister(Dialog d) => dialogs.Remove(d);
         public bool HasDialog => dialogs.Count > 0;
+
+        /// <summary>True while a dialog covers a game screen: board animations, cascades and effects wait.</summary>
+        public bool GameplayPaused => dialogs.Count > 0 && current != null && (current == Game || current == Match3 || current == Blocks);
+
+        private bool IsPausedTarget(object target)
+        {
+            if (!GameplayPaused) return false;
+            Transform t = target is Component c ? (c ? c.transform : null) : target is GameObject g ? (g ? g.transform : null) : null;
+            return t != null && (t.IsChildOf(current.transform) || t.IsChildOf(FxRoot));
+        }
 
         public void CloseAllDialogs()
         {
@@ -424,7 +568,7 @@ namespace PicPair.UI
 
         private void OnApplicationPause(bool paused)
         {
-            if (paused && !touring) { SaveSystem.Save(); Game?.AutoPause(); Match3?.AutoPause(); }
+            if (paused && !touring) { SaveSystem.Save(); if (Game != null) Game.AutoPause(); if (Match3 != null) Match3.AutoPause(); if (Blocks != null) Blocks.AutoPause(); }
         }
 
         private void OnApplicationQuit() => SaveSystem.Save();

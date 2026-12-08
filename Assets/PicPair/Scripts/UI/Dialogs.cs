@@ -119,7 +119,7 @@ namespace PicPair.UI
 
         protected override void Build()
         {
-            message = UIKit.Text(Body, "", 44, UIKit.Ink);
+            message = UIKit.Text(Body, "", 44, UIKit.Ink).Body();
             message.rectTransform.Stretch(10, 10, 40, 150);
             var yes = UIKit.Button(Body, "green", "yes", "check", new Vector2(300, 130), () => { Close(); onYes?.Invoke(); });
             ((RectTransform)yes.transform).Place(new Vector2(0.5f, 0), new Vector2(170, 70), new Vector2(300, 130));
@@ -179,7 +179,7 @@ namespace PicPair.UI
                 }), 40);
             ((RectTransform)reset.transform).Place(new Vector2(0.5f, 0.5f), new Vector2(205, 0), new Vector2(390, 116));
 
-            var ver = UIKit.Text(Panel, "PicPair v" + Application.version, 26, new Color(0.5f, 0.45f, 0.6f));
+            var ver = UIKit.Text(Panel, "PicPair v" + Application.version, 26, new Color(0.5f, 0.45f, 0.6f)).Body();
             ver.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 50), new Vector2(400, 36));
         }
 
@@ -213,26 +213,36 @@ namespace PicPair.UI
     /// <summary>Introduces a new mechanic phase or obstacle.</summary>
     public sealed class PhaseDialog : Dialog
     {
-        protected override Vector2 Size => new Vector2(1040, 640);
+        protected override Vector2 Size => new Vector2(1160, 800);
         private TextMeshProUGUI desc;
         private RectTransform demo;
 
         protected override void Build()
         {
             Title("new_mechanic");
-            demo = UIKit.Rect("Demo", Body).Place(new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(560, 180));
-            desc = UIKit.Text(Body, "", 40, UIKit.Ink);
-            desc.rectTransform.Stretch(20, 20, 250, 160);
+            demo = UIKit.Rect("Demo", Body).Place(new Vector2(0.5f, 1f), new Vector2(0, -160), new Vector2(900, 200));
+            desc = UIKit.Text(Body, "", 40, UIKit.Ink).Body();
+            desc.rectTransform.Stretch(30, 30, 280, 170);
             desc.enableAutoSizing = true;
-            desc.fontSizeMin = 26;
+            desc.fontSizeMin = 24;
             desc.fontSizeMax = 40;
             var ok = UIKit.Button(Body, "green", "got_it", "check", new Vector2(380, 130), Close);
-            ((RectTransform)ok.transform).Place(new Vector2(0.5f, 0), new Vector2(0, 70), new Vector2(380, 130));
+            ((RectTransform)ok.transform).Place(new Vector2(0.5f, 0), new Vector2(0, 64), new Vector2(380, 124));
         }
 
+        /// <param name="tileSprite">tile_base / tile_stone for the plain row of three, or a demo name:
+        /// demo_pair_lock, demo_m3_lock, demo_m3_ice, demo_specials (small looping animations of the rule).</param>
         public void Setup(string titleKey, string descKey, string tileSprite, string arrowIcon, float arrowRot)
         {
             desc.text = "<size=54><color=#E04B5B>" + Loc.T(titleKey) + "</color></size>\n" + Loc.T(descKey);
+            switch (tileSprite)
+            {
+                case "demo_pair_lock": PairLockDemo(); return;
+                case "demo_m3_lock": M3LockDemo(); return;
+                case "demo_m3_ice": M3IceDemo(); return;
+                case "demo_specials": SpecialsDemo(); return;
+                case "demo_block": BlockDemo(); return;
+            }
             // three tiles with an arrow, animated
             for (int i = 0; i < 3; i++)
             {
@@ -243,12 +253,7 @@ namespace PicPair.UI
                 if (cre.Count > 0 && !stone)
                 {
                     var ic = UIKit.Img(tile.transform, cre[(i * 7 + 3) % cre.Count], "Icon");
-                    ic.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 12), new Vector2(128, 128));
-                }
-                if (tileSprite == "tile_ice")
-                {
-                    var ice = UIKit.Img(tile.transform, Art.Tile("tile_ice"), "Ice");
-                    ice.rectTransform.Stretch();
+                    ic.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 12), new Vector2(112, 112));
                 }
                 tile.rectTransform.localScale = Vector3.zero;
                 tile.rectTransform.ScaleTo(1f, 0.4f, Ease.OutBack, null, 0.2f + i * 0.1f);
@@ -266,12 +271,170 @@ namespace PicPair.UI
                 });
             }
         }
+
+        // ------------------------------------------------------------ rule demos
+
+        private const float DemoW = 150f;
+
+        private PicPair.Game.TileView DemoTile(float x, int creature, int index)
+        {
+            var t = PicPair.Game.TileView.Create(demo, DemoW / PicPair.Game.TileView.SpriteW);
+            var cre = Art.Creatures;
+            t.Setup(default, creature, false, false, cre.Count > 0 ? cre[creature % cre.Count] : null, false);
+            t.Rt.anchoredPosition = new Vector2(x, 0);
+            t.Appear(0.2f + index * 0.08f);
+            return t;
+        }
+
+        private Image DemoBlock(float x, int index)
+        {
+            var b = UIKit.Img(demo, Art.Tile("tile_iceblock"), "Block", false);
+            b.raycastTarget = false;
+            b.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(x, 0), new Vector2(DemoW, DemoW * PicPair.Game.TileView.SpriteH / PicPair.Game.TileView.SpriteW));
+            b.rectTransform.localScale = Vector3.zero;
+            b.rectTransform.ScaleTo(1f, 0.4f, Ease.OutBack, null, 0.2f + index * 0.08f);
+            return b;
+        }
+
+        /// <summary>Runs <paramref name="step"/> every frame with the time inside a repeating cycle.</summary>
+        private void Loop(float period, Action<float> step)
+        {
+            float start = Time.unscaledTime + 0.9f;
+            Tween.Run(demo, "demo", 100000f, Ease.Linear, _ =>
+            {
+                if (!demo) return;
+                float t = Time.unscaledTime - start;
+                step(t < 0 ? 0 : Mathf.Repeat(t, period));
+            });
+        }
+
+        private static float Clamp01(float t, float a, float b) => Mathf.Clamp01((t - a) / (b - a));
+
+        /// <summary>Cleared tiles shrink away at [a, b] and come back at the end of the cycle.</summary>
+        private static void Vanish(PicPair.Game.TileView t, float time, float a, float b, float back)
+        {
+            float s = time < back ? 1f - Clamp01(time, a, b) : Clamp01(time, back, back + 0.3f);
+            t.Rt.localScale = Vector3.one * Mathf.Max(0, s);
+        }
+
+        /// <summary>A lock pops off at [a, a+0.3] and is back on from <paramref name="back"/>.</summary>
+        private static void OpenLock(Image lk, float time, float a, float back)
+        {
+            if (time < a || time >= back)
+            {
+                lk.rectTransform.localScale = Vector3.one;
+                lk.color = Color.white;
+                return;
+            }
+            float k = Clamp01(time, a, a + 0.3f);
+            lk.rectTransform.localScale = Vector3.one * (1f + 0.35f * k);
+            lk.color = new Color(1, 1, 1, 1 - k);
+        }
+
+        /// <summary>Pair mode: a pair next to the locked tile is matched, then the lock opens.</summary>
+        private void PairLockDemo()
+        {
+            var a1 = DemoTile(-200, 11, 0);
+            var a2 = DemoTile(0, 11, 1);
+            var locked = DemoTile(200, 24, 2);
+            locked.SetLock(1, false);
+            var lk = locked.LockImage;
+            Loop(3f, t =>
+            {
+                a1.SetSelected(t > 0.4f && t < 1.1f);
+                a2.SetSelected(t > 0.7f && t < 1.1f);
+                Vanish(a1, t, 1.1f, 1.35f, 2.6f);
+                Vanish(a2, t, 1.1f, 1.35f, 2.6f);
+                OpenLock(lk, t, 1.45f, 2.6f);
+            });
+        }
+
+        /// <summary>Swap 3: a line through the locked tile opens the lock and clears it.</summary>
+        private void M3LockDemo()
+        {
+            var tiles = new[] { DemoTile(-200, 5, 0), DemoTile(0, 5, 1), DemoTile(200, 5, 2) };
+            tiles[1].SetLock(1, false);
+            var lk = tiles[1].LockImage;
+            Loop(3f, t =>
+            {
+                foreach (var x in tiles) x.SetHint(t > 0.6f && t < 1.3f);
+                OpenLock(lk, t, 1.2f, 2.6f);
+                foreach (var x in tiles) Vanish(x, t, 1.45f, 1.7f, 2.6f);
+            });
+        }
+
+        /// <summary>Swap 3: three tiles next to an ice block are cleared and the block cracks.</summary>
+        private void M3IceDemo()
+        {
+            var tiles = new[] { DemoTile(-300, 8, 0), DemoTile(-100, 8, 1), DemoTile(100, 8, 2) };
+            var block = DemoBlock(300, 3);
+            Loop(3f, t =>
+            {
+                foreach (var x in tiles) x.SetHint(t > 0.5f && t < 1.1f);
+                foreach (var x in tiles) Vanish(x, t, 1.1f, 1.35f, 2.6f);
+                if (!block) return;
+                // shake on the hit, then shatter
+                float shake = t > 1.35f && t < 1.6f ? Mathf.Sin(t * 80f) * 8f * (1.6f - t) * 4f : 0f;
+                float k = t < 2.6f ? Clamp01(t, 1.6f, 1.85f) : 0f;
+                block.rectTransform.anchoredPosition = new Vector2(300 + shake, 0);
+                block.rectTransform.localScale = Vector3.one * (t < 0.01f ? block.rectTransform.localScale.x : 1f + 0.3f * k);
+                block.color = new Color(1, 1, 1, 1 - k);
+            });
+        }
+
+        /// <summary>The four special tiles side by side, each with a short label.</summary>
+        private void SpecialsDemo()
+        {
+            var kinds = new[] { M3Special.LineH, M3Special.LineV, M3Special.Bomb, M3Special.Rainbow };
+            var labels = new[] { "sp_lineh", "sp_linev", "sp_bomb", "sp_rainbow" };
+            for (int i = 0; i < 4; i++)
+            {
+                float x = -315 + i * 210;
+                var t = DemoTile(x, 3 + i * 9, i);
+                t.Rt.anchoredPosition = new Vector2(x, 22);
+                t.Rt.localScale = Vector3.one * 1.05f;
+                t.SetSpecial(kinds[i]);
+                var label = UIKit.LocText(demo, labels[i], 34, UIKit.Ink, null, TextAlignmentOptions.Center).Body();
+                label.textWrappingMode = TextWrappingModes.NoWrap;
+                label.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(x, -96), new Vector2(206, 46));
+            }
+        }
+
+        /// <summary>Block mode: a piece drops into the gap, the row fills up and clears.</summary>
+        private void BlockDemo()
+        {
+            var tiles = new PicPair.Game.TileView[5];
+            int[] kinds = { 4, 13, 22, 13, 31 };
+            for (int i = 0; i < 5; i++) tiles[i] = DemoTile(-300 + i * 150, kinds[i], i);
+            var drop = tiles[3];
+            Loop(3.2f, t =>
+            {
+                // the piece falls into the empty slot
+                float k = Ease01(Clamp01(t, 0.3f, 0.75f));
+                drop.Rt.anchoredPosition = new Vector2(150, t > 2.9f ? 150 : Mathf.Lerp(150, 0, k));
+                foreach (var x in tiles) x.SetHint(t > 0.8f && t < 1.35f);
+                for (int i = 0; i < 5; i++)
+                {
+                    Vanish(tiles[i], t, 1.35f + i * 0.05f, 1.6f + i * 0.05f, i == 3 ? 2.9f : 2.6f);
+                }
+            });
+        }
+
+        private static float Ease01(float x) => 1f - (1f - x) * (1f - x);
     }
 
     public sealed class PauseDialog : Dialog
     {
-        protected override Vector2 Size => new Vector2(820, 760);
+        protected override Vector2 Size => new Vector2(820, 880);
         public Action OnResume, OnRestart, OnLevels, OnHome;
+        private GameObject levelsButton;
+
+        /// <summary>Endless modes have no level list: drop that button and shorten the panel.</summary>
+        public void HideLevels()
+        {
+            levelsButton.SetActive(false);
+            Panel.sizeDelta = new Vector2(Panel.sizeDelta.x, Panel.sizeDelta.y - 138);
+        }
 
         protected override void Build()
         {
@@ -280,16 +443,23 @@ namespace PicPair.UI
             col.padding = new RectOffset(110, 110, 80, 0);
             Add(col.transform, "green", "resume", "play", () => { Close(); });
             Add(col.transform, "yellow", "restart", "retry", () => { Close(); OnRestart?.Invoke(); });
-            Add(col.transform, "blue", "levels", "star", () => { Close(); OnLevels?.Invoke(); });
+            levelsButton = Add(col.transform, "blue", "levels", "star", () => { Close(); OnLevels?.Invoke(); });
             Add(col.transform, "purple", "settings", "gear", () => Create<SettingsDialog>());
+            Add(col.transform, "red", "main_menu", "home", () =>
+            {
+                // leaving drops the level in progress, so ask first
+                var c = Create<ConfirmDialog>();
+                c.Setup(Loc.T("leave_level"), () => { App.I.CloseAllDialogs(); App.I.Show(App.I.Menu); });
+            });
             Closed += () => OnResume?.Invoke();
         }
 
-        private static void Add(Transform parent, string style, string key, string icon, Action a)
+        private static GameObject Add(Transform parent, string style, string key, string icon, Action a)
         {
             var b = UIKit.Button(parent, style, key, icon, new Vector2(560, 116), a, 44);
             var le = b.gameObject.AddComponent<LayoutElement>();
             le.preferredHeight = 116;
+            return b.gameObject;
         }
     }
 
@@ -376,7 +546,7 @@ namespace PicPair.UI
             {
                 if (clock) clock.rectTransform.localEulerAngles = new Vector3(0, 0, Mathf.Sin(Time.unscaledTime * 10) * 8);
             });
-            var msg = UIKit.LocText(Body, canRevive ? bodyKey : "retry", 46, UIKit.Ink);
+            var msg = UIKit.LocText(Body, canRevive ? bodyKey : "retry", 46, UIKit.Ink).Body();
             msg.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0, -320), new Vector2(860, 110));
 
             if (canRevive)
@@ -449,7 +619,7 @@ namespace PicPair.UI
                 if (cre.Count > 0)
                 {
                     var ic = UIKit.Img(tile.transform, cre[(index * 5 + k * 11 + 2) % cre.Count], "Icon");
-                    ic.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, ts * 0.07f), new Vector2(ts * 0.9f, ts * 0.9f));
+                    ic.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, ts * 0.07f), new Vector2(ts * 0.78f, ts * 0.78f));
                 }
             }
             // Mini buttons.
@@ -492,18 +662,19 @@ namespace PicPair.UI
 
         public static GameMode LastMode = GameMode.Pair;
         private RectTransform content;
-        private readonly PicButton[] tabs = new PicButton[2];
+        private static readonly string[] TabKeys = { "mode_pair", "mode_match3", "mode_block" };
+        private readonly PicButton[] tabs = new PicButton[3];
 
         protected override void Build()
         {
             Title("leaderboard");
             CloseButton();
             // One tab per game mode.
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < tabs.Length; i++)
             {
                 var mode = (GameMode)i;
-                var tab = UIKit.Button(Body, "white", i == 0 ? "mode_pair" : "mode_match3", null, new Vector2(330, 86), () => Show(mode), 36);
-                ((RectTransform)tab.transform).Place(new Vector2(0.5f, 1f), new Vector2(i == 0 ? -175 : 175, -40), new Vector2(330, 86));
+                var tab = UIKit.Button(Body, "white", TabKeys[i], null, new Vector2(330, 86), () => Show(mode), 36);
+                ((RectTransform)tab.transform).Place(new Vector2(0.5f, 1f), new Vector2((i - 1) * 350, -40), new Vector2(330, 86));
                 tabs[i] = tab;
             }
             content = UIKit.Rect("Content", Body).Stretch(0, 0, 90, 0);
@@ -513,17 +684,24 @@ namespace PicPair.UI
         private void Show(GameMode mode)
         {
             LastMode = mode;
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < tabs.Length; i++)
             {
                 var img = tabs[i].Visual.GetComponent<Image>();
                 img.sprite = Art.Ui(i == (int)mode ? "button_yellow" : "button_white");
             }
             for (int i = content.childCount - 1; i >= 0; i--) Destroy(content.GetChild(i).gameObject);
-            var d = SaveSystem.Data.Of(mode);
-
             // Summary chips
-            Chip(new Vector2(-260, -70), "lb_total_stars", d.TotalStars.ToString(), "star_full");
-            Chip(new Vector2(260, -70), "lb_best_level", d.BestLevel.ToString(), null);
+            if (mode == GameMode.Block)
+            {
+                Chip(new Vector2(-260, -70), "best", SaveSystem.Data.blockBest.ToString("N0"), "star_full");
+                Chip(new Vector2(260, -70), "lb_games", SaveSystem.Data.blockGames.ToString(), null);
+            }
+            else
+            {
+                var d = SaveSystem.Data.Of(mode);
+                Chip(new Vector2(-260, -70), "lb_total_stars", d.TotalStars.ToString(), "star_full");
+                Chip(new Vector2(260, -70), "lb_best_level", d.BestLevel.ToString(), null);
+            }
 
             var list = UIKit.Rect("List", content);
             list.anchorMin = new Vector2(0, 0);
@@ -542,7 +720,7 @@ namespace PicPair.UI
             }
             for (int i = 0; i < Mathf.Min(8, recs.Count); i++) Row(col.transform, i, recs[i]);
 
-            var note = UIKit.LocText(content, "lb_note", 28, new Color(UIKit.Ink.r, UIKit.Ink.g, UIKit.Ink.b, 0.6f));
+            var note = UIKit.LocText(content, "lb_note", 28, new Color(UIKit.Ink.r, UIKit.Ink.g, UIKit.Ink.b, 0.6f)).Body();
             note.rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0, 20), new Vector2(700, 40));
         }
 
@@ -573,11 +751,12 @@ namespace PicPair.UI
             var num = UIKit.Text(badge.transform, (index + 1).ToString(), 32, Color.white, Art.SoftMaterial);
             num.rectTransform.Stretch(0, 0, 0, 4);
 
-            var lv = UIKit.Text(row, Loc.T("level_n", r.level), 36, UIKit.Ink, null, TextAlignmentOptions.Left);
+            bool block = r.mode == (int)GameMode.Block;
+            var lv = UIKit.Text(row, Loc.T(block ? "lines_n" : "level_n", r.level), 36, UIKit.Ink, null, TextAlignmentOptions.Left);
             lv.rectTransform.Stretch(96, 0, 0, 8);
-            lv.rectTransform.anchorMax = new Vector2(0.34f, 1);
+            lv.rectTransform.anchorMax = new Vector2(0.4f, 1);
 
-            for (int s = 0; s < 3; s++)
+            for (int s = 0; s < (block ? 0 : 3); s++)
             {
                 var st = UIKit.Img(row, Art.Ui(s < r.stars ? "star_full" : "star_empty"), "S" + s);
                 st.rectTransform.Place(new Vector2(0.42f, 0.5f), new Vector2(s * 46, 4), new Vector2(46, 46));

@@ -151,6 +151,8 @@ namespace PicPair.Game
             loadingText.transform.localScale = Vector3.one;
 
             spec = LevelSpec.For(level, Pictures.Available);
+            // A new layout and new pictures every time, even when replaying the same level.
+            spec.Seed = Pictures.NewSeed(level);
             var task = Task.Run(() => LevelGenerator.Generate(spec));
             while (!task.IsCompleted) yield return null;
             if (token != buildToken) yield break;
@@ -206,12 +208,12 @@ namespace PicPair.Game
                 (arrow, rot) = ShiftArrow(spec.Shift);
                 if (spec.Phase == 0) arrow = null;
             }
-            else if (spec.Ice > 0 && !seen.Contains(100))
+            else if (spec.Ice > 0 && !seen.Contains(102))
             {
-                tipId = 100;
+                tipId = 102;
                 titleKey = "ice_title";
                 descKey = "ice_tip";
-                tileSprite = "tile_ice";
+                tileSprite = "demo_pair_lock";
             }
             else if (spec.Stones > 0 && !seen.Contains(101))
             {
@@ -310,8 +312,10 @@ namespace PicPair.Game
             if (ending) return;
             ending = true;
             running = false;
-            float frac = timeTotal > 0 ? timeLeft / timeTotal : 0;
-            int stars = frac >= 0.5f ? 3 : frac >= 0.25f ? 2 : 1;
+            // Stars reward clean play, not speed (the timer already decides win or lose):
+            // 3 = no power-ups and at most 2 wrong picks, 2 = at most one power-up and 5 wrong picks.
+            int helps = (StartHints - hints) + (StartShuffles - shuffles) + (StartFreezes - freezes);
+            int stars = helps == 0 && mismatches <= 2 ? 3 : helps <= 1 && mismatches <= 5 ? 2 : 1;
             score += Mathf.RoundToInt(timeLeft) * 10;
             var data = SaveSystem.Data;
             int rank = data.Record(GameMode.Pair, level, stars, score);

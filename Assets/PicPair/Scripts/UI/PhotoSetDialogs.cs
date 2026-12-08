@@ -107,7 +107,7 @@ namespace PicPair.UI
             title.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 70), new Vector2(300, 48));
             title.textWrappingMode = TextWrappingModes.NoWrap;
             title.overflowMode = TextOverflowModes.Ellipsis;
-            var subT = UIKit.Text(root, sub, 26, new Color(UIKit.Ink.r, UIKit.Ink.g, UIKit.Ink.b, 0.6f));
+            var subT = UIKit.Text(root, sub, 26, new Color(UIKit.Ink.r, UIKit.Ink.g, UIKit.Ink.b, 0.6f)).Body();
             subT.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 38), new Vector2(300, 36));
 
             var btn = root.gameObject.AddComponent<PicButton>();

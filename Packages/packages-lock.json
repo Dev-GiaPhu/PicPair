@@ -1,5 +1,12 @@
 {
   "dependencies": {
+    "com.code-philosophy.hybridclr": {
+      "version": "https://github.com/focus-creative-games/hybridclr_unity.git#v9.1.0",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "7e74e59637055b535d50f41b69c94605da2a7a40"
+    },
     "com.unity.2d.animation": {
       "version": "10.2.2",
       "depth": 1,

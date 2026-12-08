@@ -4,8 +4,8 @@ using UnityEngine;
 
 namespace PicPair.Services
 {
-    /// <summary>The two ways to play. Both share the same pictures (animals and the player's photo sets).</summary>
-    public enum GameMode { Pair = 0, Match3 = 1 }
+    /// <summary>The ways to play. All share the same pictures (animals and the player's photo sets).</summary>
+    public enum GameMode { Pair = 0, Match3 = 1, Block = 2 }
 
     /// <summary>One cleared level, for the on-device leaderboard.</summary>
     [Serializable]
@@ -36,16 +36,18 @@ namespace PicPair.Services
     [Serializable]
     public sealed class SaveData
     {
-        public int version = 2;
+        public int version = 3;
         public ModeProgress pair = new ModeProgress();
         public ModeProgress match3 = new ModeProgress();
+        /// <summary>Endless block mode: best score and games played.</summary>
+        public int blockBest, blockGames;
         public bool sound = true;
         public bool music = true;
         public bool haptics = true;
         public int language = -1;
         /// <summary>Id of the photo set used for tiles; "" = animals only; "?" = not decided yet (older saves).</summary>
         public string photoSet = "?";
-        public string theme = "candy";
+        public string theme = "soft";
         public List<RunRecord> records = new List<RunRecord>();
         public List<int> seenTips = new List<int>();
 
@@ -69,14 +71,27 @@ namespace PicPair.Services
             p.scores[level - 1] = Math.Max(p.scores[level - 1], score);
             p.unlocked = Math.Max(p.unlocked, level + 1);
             var rec = new RunRecord { mode = (int)mode, level = level, score = score, stars = starCount, ticks = DateTime.Now.Ticks };
+            return AddRecord(rec);
+        }
+
+        /// <summary>Block mode: one finished game (level holds the lines cleared).</summary>
+        public int RecordBlock(int score, int lines)
+        {
+            blockGames++;
+            blockBest = Math.Max(blockBest, score);
+            return AddRecord(new RunRecord { mode = (int)GameMode.Block, level = lines, score = score, stars = 0, ticks = DateTime.Now.Ticks });
+        }
+
+        private int AddRecord(RunRecord rec)
+        {
             records.Add(rec);
             records.Sort((a, b) => b.score.CompareTo(a.score));
             // Keep the best 40 of each mode.
             var kept = new List<RunRecord>();
-            int[] count = new int[2];
+            int[] count = new int[3];
             foreach (var r in records)
             {
-                int m = Mathf.Clamp(r.mode, 0, 1);
+                int m = Mathf.Clamp(r.mode, 0, 2);
                 if (count[m]++ < 40) kept.Add(r);
             }
             records = kept;
@@ -107,6 +122,12 @@ namespace PicPair.Services
                 if (!usePhotos) photoSet = "";
                 version = 2;
             }
+            if (version < 3)
+            {
+                // The light pastel style became the default look.
+                theme = "soft";
+                version = 3;
+            }
         }
     }
 
@@ -125,7 +146,7 @@ namespace PicPair.Services
                 else
                 {
                     Data = JsonUtility.FromJson<SaveData>(json) ?? new SaveData();
-                    if (!json.Contains("\"version\":2")) Data.version = Math.Min(Data.version, 1);
+                    if (!json.Contains("\"version\"")) Data.version = 1; // saves from before versioning
                 }
             }
             catch (Exception e)

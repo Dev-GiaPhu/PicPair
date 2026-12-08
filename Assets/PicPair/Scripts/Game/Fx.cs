@@ -20,23 +20,25 @@ namespace PicPair.Game
             public bool Shrink;
         }
 
-        private static Fx instance;
+        private static Fx instance, topInstance;
         private readonly List<P> live = new List<P>();
         private readonly Stack<P> pool = new Stack<P>();
         private RectTransform layer;
+        private bool top;
 
-        private static Fx I
+        /// <summary>Gameplay effects: drawn below dialogs and frozen while gameplay is paused.</summary>
+        private static Fx I => instance != null ? instance : instance = Make(App.I.FxRoot, false);
+
+        /// <summary>Celebration effects (confetti) that should play over the result dialog.</summary>
+        private static Fx Top => topInstance != null ? topInstance : topInstance = Make(App.I.OverlayRoot, true);
+
+        private static Fx Make(RectTransform parent, bool top)
         {
-            get
-            {
-                if (instance == null)
-                {
-                    var rt = UIKit.Rect("FxLayer", App.I.OverlayRoot).Stretch();
-                    instance = rt.gameObject.AddComponent<Fx>();
-                    instance.layer = rt;
-                }
-                return instance;
-            }
+            var rt = UIKit.Rect(top ? "FxTop" : "FxLayer", parent).Stretch();
+            var fx = rt.gameObject.AddComponent<Fx>();
+            fx.layer = rt;
+            fx.top = top;
+            return fx;
         }
 
         private Vector2 ToLocal(RectTransform target, Vector2 offset)
@@ -102,7 +104,7 @@ namespace PicPair.Game
         public static void Confetti(int count = 90)
         {
             if (App.I == null) return;
-            var fx = I;
+            var fx = Top;
             var rect = fx.layer.rect;
             Color[] colors = { UIKit.Gold, UIKit.Coral, UIKit.Sky, UIKit.Mint, new Color32(180, 140, 255, 255), Color.white };
             for (int i = 0; i < count; i++)
@@ -144,6 +146,7 @@ namespace PicPair.Game
 
         private void Update()
         {
+            if (!top && App.I != null && App.I.GameplayPaused) return;
             float dt = Time.unscaledDeltaTime;
             for (int i = live.Count - 1; i >= 0; i--)
             {

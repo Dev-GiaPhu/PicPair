@@ -8,11 +8,13 @@ using UnityEngine.UI;
 
 namespace PicPair.Game
 {
-    /// <summary>One chunky tile on the board: base block, picture, ice overlay and glow.</summary>
+    /// <summary>One chunky tile on the board: base block, picture, lock overlay and glow.</summary>
     public sealed class TileView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerClickHandler
     {
         // Tile sprite geometry (see ArtGenerator): 232x264 canvas, face 192 wide centred 20px above canvas centre.
         public const float SpriteW = 232f, SpriteH = 264f, FaceW = 202f, FaceLift = 20f;
+        /// <summary>Picture size on the tile face (animal art has ~10% margin built in; photos have none).</summary>
+        public const float IconSize = 184f, PhotoSize = 162f;
 
         public Cell Cell;
         public int Type;
@@ -22,7 +24,7 @@ namespace PicPair.Game
         public RectTransform Visual { get; private set; }
         public Action<TileView> Clicked;
 
-        private Image glow, baseImg, icon, ice;
+        private Image glow, baseImg, icon, lockImg;
         private float scale;
         private bool selected, hinted, hovered, removed;
         private float phase;
@@ -48,9 +50,9 @@ namespace PicPair.Game
             t.baseImg = UIKit.Img(t.Visual, Art.Tile("tile_base"), "Base");
             t.baseImg.rectTransform.Stretch();
             t.icon = UIKit.Img(t.Visual, null, "Icon");
-            t.ice = UIKit.Img(t.Visual, Art.Tile("tile_ice"), "Ice");
-            t.ice.rectTransform.Stretch();
-            t.ice.gameObject.SetActive(false);
+            t.lockImg = UIKit.Img(t.Visual, Art.Tile("tile_lock"), "Lock");
+            t.lockImg.rectTransform.Stretch();
+            t.lockImg.gameObject.SetActive(false);
             t.phase = UnityEngine.Random.value * 10f;
             return t;
         }
@@ -70,29 +72,52 @@ namespace PicPair.Game
         {
             icon.gameObject.SetActive(!IsStone && picture != null);
             icon.sprite = picture;
-            float size = (isPhoto ? 186f : 214f) * scale; // creature art has ~10% margin built in
+            float size = (isPhoto ? PhotoSize : IconSize) * scale;
             icon.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, FaceLift * scale), new Vector2(size, size));
             baseImg.sprite = Art.Tile(IsStone ? "tile_stone" : (isPhoto ? "tile_face_photo" : "tile_base"));
         }
 
+        /// <summary>Pair mode: a locked tile (padlock and chain, picture still visible) can't be picked until a
+        /// pair right next to it is matched.</summary>
         public void SetFrozen(bool frozen, bool animate)
         {
-            bool was = Frozen;
             Frozen = frozen;
-            if (frozen)
+            SetLock(frozen ? 1 : 0, animate);
+        }
+
+        public int Locks { get; private set; }
+        public Image LockImage => lockImg;
+
+        /// <summary>Shows 0, 1 or 2 locks. With animate, losing a lock pops it off with a burst.</summary>
+        public void SetLock(int layers, bool animate)
+        {
+            int was = Locks;
+            Locks = Mathf.Max(0, layers);
+            Tween.Kill(lockImg.rectTransform);
+            Tween.Kill(lockImg);
+            if (Locks > 0)
             {
-                ice.gameObject.SetActive(true);
-                ice.color = Color.white;
-                ice.rectTransform.localScale = Vector3.one;
+                lockImg.gameObject.SetActive(true);
+                lockImg.sprite = Art.Tile(Locks >= 2 ? "tile_lock2" : "tile_lock");
+                lockImg.color = Color.white;
+                lockImg.rectTransform.localScale = Vector3.one;
+                if (animate && was > Locks)
+                {
+                    // one of two locks breaks: gold sparks and a little jolt
+                    AudioFx.Play(Sfx.Pop, 1.5f);
+                    Fx.Burst(Rt, new Color(1f, 0.82f, 0.35f), 10, 420f, 30f);
+                    lockImg.rectTransform.localScale = Vector3.one * 1.18f;
+                    lockImg.rectTransform.ScaleTo(1f, 0.3f, Ease.OutBack);
+                }
             }
-            else if (was && animate)
+            else if (was > 0 && animate)
             {
-                AudioFx.Play(Sfx.Ice, UnityEngine.Random.Range(0.9f, 1.2f));
-                Fx.Burst(Rt, new Color(0.75f, 0.92f, 1f), 10, 450f, 34f);
-                ice.rectTransform.ScaleTo(1.25f, 0.25f, Ease.OutQuad);
-                ice.ColorTo(new Color(1, 1, 1, 0), 0.25f, Ease.OutQuad, () => { if (ice) ice.gameObject.SetActive(false); });
+                AudioFx.Play(Sfx.Star, UnityEngine.Random.Range(1.5f, 1.7f), 0.8f);
+                Fx.Burst(Rt, new Color(0.85f, 0.88f, 0.95f), 12, 480f, 34f);
+                lockImg.rectTransform.ScaleTo(1.3f, 0.25f, Ease.OutQuad);
+                lockImg.ColorTo(new Color(1, 1, 1, 0), 0.25f, Ease.OutQuad, () => { if (lockImg) lockImg.gameObject.SetActive(false); });
             }
-            else ice.gameObject.SetActive(false);
+            else lockImg.gameObject.SetActive(false);
         }
 
         public void SetSelected(bool on)
@@ -117,12 +142,12 @@ namespace PicPair.Game
         }
 
         /// <summary>Pop and vanish.</summary>
-        public void PlayRemove(Color burst, Action done)
+        public void PlayRemove(Color burst, Action done, float fxScale = 1f, int fxCount = 16)
         {
             removed = true;
             Clicked = null;
             glow.color = new Color(1, 1, 1, 0.9f);
-            Fx.Burst(Rt, burst, 16, 750f, 48f * scale * 4);
+            Fx.Burst(Rt, burst, fxCount, 750f * Mathf.Sqrt(fxScale), 48f * scale * 4 * fxScale);
             Tween.Run(Visual, "scale", 0.32f, Ease.Linear, p =>
             {
                 if (!Visual) return;
@@ -196,13 +221,17 @@ namespace PicPair.Game
                 case M3Special.LineH:
                 case M3Special.LineV:
                 {
-                    var stripe = UIKit.Img(specialUnder, Art.Ui("white"), "Stripe", false, new Color(1f, 0.86f, 0.3f, 0.55f));
+                    // A bright band across the tile with big arrows at both ends: "clears this whole line".
+                    var stripe = UIKit.Img(specialUnder, Art.Ui("white"), "Stripe", false, new Color(1f, 0.66f, 0.12f, 0.85f));
                     stripe.preserveAspect = false;
-                    stripe.rectTransform.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(face * 0.96f, face * 0.24f));
+                    stripe.rectTransform.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(face * 0.98f, face * 0.3f));
+                    var core = UIKit.Img(specialUnder, Art.Ui("white"), "Core", false, new Color(1f, 1f, 0.85f, 0.95f));
+                    core.preserveAspect = false;
+                    core.rectTransform.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(face * 0.98f, face * 0.08f));
                     for (int side = -1; side <= 1; side += 2)
                     {
-                        var arrow = UIKit.Img(specialOver, Art.Icon("back"), "Arrow", false, Color.white);
-                        arrow.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(side * face * 0.36f, 0), new Vector2(face * 0.34f, face * 0.34f));
+                        var arrow = UIKit.Img(specialOver, Art.Icon("back"), side < 0 ? "ArrowL" : "ArrowR", false, new Color(1f, 0.93f, 0.55f));
+                        arrow.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(side * face * 0.36f, 0), new Vector2(face * 0.4f, face * 0.4f));
                         arrow.rectTransform.localEulerAngles = new Vector3(0, 0, side < 0 ? 0 : 180);
                     }
                     if (s == M3Special.LineV) { specialUnder.localEulerAngles = specialOver.localEulerAngles = new Vector3(0, 0, 90); }
@@ -210,18 +239,29 @@ namespace PicPair.Game
                 }
                 case M3Special.Bomb:
                 {
-                    specialGlow = UIKit.Img(specialUnder, Art.Fx("glow"), "Glow", false, new Color(1f, 0.55f, 0.2f, 0.9f));
-                    specialGlow.rectTransform.Stretch(-face * 0.1f, -face * 0.1f, -face * 0.1f, -face * 0.1f);
-                    var ring = UIKit.Img(specialOver, Art.Ui("ring"), "Ring", false, new Color(1f, 0.8f, 0.25f, 1f));
+                    // Orange heat glow, a ring and a bomb badge in the corner: "blasts the 3x3 around it".
+                    specialGlow = UIKit.Img(specialUnder, Art.Fx("glow"), "Glow", false, new Color(1f, 0.5f, 0.15f, 0.95f));
+                    specialGlow.rectTransform.Stretch(-face * 0.12f, -face * 0.12f, -face * 0.12f, -face * 0.12f);
+                    var ring = UIKit.Img(specialOver, Art.Ui("ring"), "Ring", false, new Color(1f, 0.62f, 0.2f, 1f));
                     ring.rectTransform.Stretch(face * 0.02f, face * 0.02f, face * 0.02f, face * 0.02f);
+                    var bomb = UIKit.Img(specialOver, Art.Icon("bomb"), "Bomb");
+                    bomb.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(face * 0.3f, -face * 0.28f), new Vector2(face * 0.52f, face * 0.52f));
                     break;
                 }
                 case M3Special.Rainbow:
                 {
+                    // A star with a ring of rainbow dots spinning around it: "clears every tile of one picture".
                     specialGlow = UIKit.Img(specialUnder, Art.Fx("glow"), "Glow", false, Color.white);
                     specialGlow.rectTransform.Stretch(-face * 0.15f, -face * 0.15f, -face * 0.15f, -face * 0.15f);
+                    var orbit = UIKit.Rect("Orbit", specialUnder).Stretch();
+                    for (int i = 0; i < 7; i++)
+                    {
+                        float a = i / 7f * Mathf.PI * 2;
+                        var dot = UIKit.Img(orbit, Art.Fx("dot"), "Dot", false, Color.HSVToRGB(i / 7f, 0.75f, 1f));
+                        dot.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * face * 0.4f, Vector2.one * face * 0.2f);
+                    }
                     var star = UIKit.Img(specialOver, Art.Ui("star_full"), "Star");
-                    star.rectTransform.Stretch(face * 0.1f, face * 0.1f, face * 0.1f, face * 0.1f);
+                    star.rectTransform.Stretch(face * 0.16f, face * 0.16f, face * 0.16f, face * 0.16f);
                     icon.gameObject.SetActive(false);
                     break;
                 }
@@ -235,15 +275,26 @@ namespace PicPair.Game
             {
                 case M3Special.LineH:
                 case M3Special.LineV:
-                    float k = 1f + 0.08f * Mathf.Sin(now * 7f + phase);
-                    specialOver.localScale = new Vector3(k, 1, 1);
+                {
+                    // arrows keep pushing outwards along the line
+                    float face = FaceW * scale;
+                    float k = Mathf.Repeat(now * 1.6f + phase, 1f);
+                    float off = face * (0.3f + 0.1f * k);
+                    for (int i = 0; i < specialOver.childCount; i++)
+                    {
+                        var a = (RectTransform)specialOver.GetChild(i);
+                        float side = a.name == "ArrowL" ? -1f : 1f;
+                        a.anchoredPosition = new Vector2(side * off, 0);
+                    }
                     break;
+                }
                 case M3Special.Bomb:
-                    if (specialGlow != null) specialGlow.rectTransform.localScale = Vector3.one * (1f + 0.12f * Mathf.Sin(now * 6f + phase));
+                    if (specialGlow != null) specialGlow.rectTransform.localScale = Vector3.one * (1f + 0.14f * Mathf.Sin(now * 7f + phase));
                     break;
                 case M3Special.Rainbow:
                     if (specialGlow != null) specialGlow.color = Color.HSVToRGB(Mathf.Repeat(now * 0.5f + phase, 1f), 0.6f, 1f);
-                    specialOver.localEulerAngles = new Vector3(0, 0, now * 90f);
+                    specialOver.localEulerAngles = new Vector3(0, 0, now * 60f);
+                    if (specialUnder != null && specialUnder.childCount > 1) specialUnder.GetChild(1).localEulerAngles = new Vector3(0, 0, -now * 120f);
                     break;
             }
         }

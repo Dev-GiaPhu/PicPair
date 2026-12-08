@@ -102,10 +102,11 @@ namespace PicPair.Core
             // Keep an even number of tiles.
             if ((cells - spec.Stones) % 2 != 0) spec.Stones++;
             int tiles = cells - spec.Stones;
-            spec.Types = Math.Max(4, Math.Min(maxTypes, tiles / 4));
+            // Many different pictures (each one only 2-4 times) makes pairs harder to spot.
+            spec.Types = Math.Max(4, Math.Min(maxTypes, tiles / 3));
 
-            // Time: tight from the start, tightening steadily, never below 1.6s per pair.
-            double perPair = Math.Max(1.6, 3.2 - level * 0.06);
+            // Time: tight from the start, tightening steadily, never below 1.5s per pair.
+            double perPair = Math.Max(1.5, 3.0 - level * 0.06);
             if (spec.Shift != ShiftMode.None) perPair += 0.3;
             spec.Seconds = (int)Math.Round(tiles / 2.0 * perPair + 10);
             return spec;
@@ -134,8 +135,18 @@ namespace PicPair.Core
                     var types = new List<int>(pairs.Count);
                     int typeCount = Math.Max(1, Math.Min(spec.Types, pairs.Count));
                     for (int i = 0; i < pairs.Count; i++) types.Add(i % typeCount);
-                    Board.ShuffleList(types, rng);
-                    board.AssignPairs(pairs, types);
+                    // Pick the picture order with the fewest side-by-side matches, so the board isn't full of
+                    // easy neighbour pairs.
+                    List<int> best = null;
+                    int bestAdj = int.MaxValue;
+                    for (int t = 0; t < 150 && bestAdj > 0; t++)
+                    {
+                        Board.ShuffleList(types, rng);
+                        board.AssignPairs(pairs, types);
+                        int adj = board.AdjacentSame();
+                        if (adj < bestAdj) { bestAdj = adj; best = new List<int>(types); }
+                    }
+                    board.AssignPairs(pairs, best);
                     if (board.HasAnyMove()) return board;
                 }
                 stones = Math.Max(0, stones - 2);
