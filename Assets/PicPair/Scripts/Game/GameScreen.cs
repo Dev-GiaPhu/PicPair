@@ -307,7 +307,23 @@ namespace PicPair.Game
             UpdateHud();
         }
 
-        private void OnCleared()
+        /// <summary>True when every tile is gone (stones don't count). The one test every end path uses.</summary>
+        private bool BoardCleared => board.Model != null && board.Model.Remaining == 0;
+
+        private void OnCleared() => CheckEnd();
+
+        /// <summary>
+        /// The single place that decides how a round ends. An empty board always wins,
+        /// even when the clock reached 0 on the same frame or the player is on revive time.
+        /// </summary>
+        private void CheckEnd()
+        {
+            if (ending || board.Model == null) return;
+            if (BoardCleared) Win();
+            else if (timeLeft <= 0) Lose();
+        }
+
+        private void Win()
         {
             if (ending) return;
             ending = true;
@@ -335,7 +351,7 @@ namespace PicPair.Game
             });
         }
 
-        private void OnTimeUp()
+        private void Lose()
         {
             if (ending) return;
             ending = true;
@@ -345,6 +361,8 @@ namespace PicPair.Game
             Haptics.Heavy();
             Tween.Delay(0.4f, () =>
             {
+                // Safety net: never show "time's up" over an empty board.
+                if (BoardCleared) { ending = false; Win(); return; }
                 var d = Dialog.Create<ResultDialog>();
                 d.SetupLose(!revived,
                     () =>
@@ -356,6 +374,8 @@ namespace PicPair.Game
                         board.InputEnabled = true;
                         running = true;
                         AudioFx.Play(Sfx.Freeze, 1.5f);
+                        // Board may already be empty (cleared on the last frame): finish as a win now.
+                        CheckEnd();
                     },
                     () => StartLevel(level),
                     () => App.I.ShowLevels(GameMode.Pair));
@@ -409,6 +429,9 @@ namespace PicPair.Game
         private void Update()
         {
             if (!running || App.I.HasDialog) return;
+            // Last pair is gone: stop the clock so it can't run out while the
+            // clear animation plays, and let the win go through.
+            if (BoardCleared) { CheckEnd(); return; }
             float dt = Time.unscaledDeltaTime;
             if (freezeLeft > 0) freezeLeft -= dt;
             else
@@ -424,7 +447,7 @@ namespace PicPair.Game
             if (timeLeft <= 0)
             {
                 timeLeft = 0;
-                OnTimeUp();
+                CheckEnd();
             }
 
             float frac = Mathf.Clamp01(timeLeft / Mathf.Max(1, timeTotal));
@@ -441,8 +464,8 @@ namespace PicPair.Game
         public void DebugPlayOneMatch() => board.DebugMatchAny();
         public void DebugHint() => board.ShowHint();
         public void DebugSelectAny() => board.DebugSelectAny();
-        public void DebugWin() { if (board.Model != null) OnCleared(); }
-        public void DebugLose() { timeLeft = 0; OnTimeUp(); }
+        public void DebugWin() { if (board.Model != null) Win(); }
+        public void DebugLose() { timeLeft = 0; Lose(); }
         public void DebugPause() => OpenPause();
 
         // ------------------------------------------------------------ pause & navigation
