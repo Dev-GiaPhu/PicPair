@@ -1,2 +1,2 @@
-Game tự cập nhật: khi có bản mới, game sẽ hỏi và tải về.
-The game now updates itself: it asks when a new version is out.
+Thêm pack mở rộng tải/gỡ được, ảnh xem trước và nút thử lại; thêm pack Vật phẩm phiêu lưu cùng pack Sinh vật nguyên tố. Bổ sung Pokemon cổ điển với âm thanh riêng theo pack; tiếp tục màn chơi đang dở; sửa điều hướng quản lý ảnh; tăng nhẹ kích thước ô, chỉnh thời lượng ván và bỏ phạt thời gian khi chọn sai.
+Add downloadable/removable expansion packs with previews and retry, plus Adventure Items and Elemental Creatures packs. Add classic Pokémon with pack-specific audio, resumable games, corrected photo-manager navigation, slightly larger tiles, longer rounds, and no time penalty for incorrect matches.
