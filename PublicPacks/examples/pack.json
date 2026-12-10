@@ -1,0 +1,18 @@
+{
+  "id": "space-friends",
+  "nameEn": "Space Friends",
+  "nameVi": "Bạn bè vũ trụ",
+  "version": "1.0.0",
+  "descriptionEn": "A new set of space-themed pictures.",
+  "descriptionVi": "Bộ ảnh chủ đề vũ trụ mới.",
+  "previewImage": "images/01.png",
+  "imageFiles": [
+    "images/01.png",
+    "images/02.png"
+  ],
+  "audio": {
+    "match": "audio/match.wav",
+    "mismatch": "audio/mismatch.wav",
+    "select": "audio/select.wav"
+  }
+}

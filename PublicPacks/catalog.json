@@ -1,0 +1,22 @@
+{
+  "packs": [
+    {
+      "id": "elemental-creatures",
+      "nameEn": "Elemental Creatures",
+      "nameVi": "Sinh vật nguyên tố",
+      "descriptionEn": "40 fantasy creatures across crystal, forest, ocean, and sky themes.",
+      "descriptionVi": "40 sinh vật kỳ ảo theo chủ đề pha lê, rừng, biển và trời.",
+      "version": "1.0.0",
+      "manifestUrl": "https://raw.githubusercontent.com/Dev-GiaPhu/PicPair/main/PublicPacks/elemental-creatures/pack.json"
+    },
+    {
+      "id": "adventure-items",
+      "nameEn": "Adventure Items",
+      "nameVi": "Vật phẩm phiêu lưu",
+      "descriptionEn": "40 fantasy tools, treasures, and wearables for your next adventure.",
+      "descriptionVi": "40 dụng cụ, kho báu và phụ kiện kỳ ảo cho chuyến phiêu lưu.",
+      "version": "1.0.0",
+      "manifestUrl": "https://raw.githubusercontent.com/Dev-GiaPhu/PicPair/main/PublicPacks/adventure-items/pack.json"
+    }
+  ]
+}
