@@ -27,6 +27,7 @@ namespace PicPair.UI
         public RectTransform DialogRoot { get; private set; }
         public RectTransform FxRoot { get; private set; }
         public RectTransform OverlayRoot { get; private set; }
+        public ScreenBase CurrentScreen => current;
         public RectTransform CanvasRect { get; private set; }
         public PhotoStore Photos { get; private set; }
 

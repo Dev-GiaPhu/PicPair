@@ -59,7 +59,12 @@ namespace PicPair.UI
             {
                 GameMode returnMode = mode;
                 string returnSet = chosen;
-                App.I.PhotosPage.SetBackAction(() => SetPickerDialog.Open(returnMode, returnSet));
+                ScreenBase returnScreen = App.I.CurrentScreen;
+                App.I.PhotosPage.SetBackAction(() =>
+                {
+                    App.I.Show(returnScreen ?? App.I.Menu);
+                    SetPickerDialog.Open(returnMode, returnSet);
+                });
                 Close();
                 App.I.Show(App.I.PhotosPage);
             }, 40);
