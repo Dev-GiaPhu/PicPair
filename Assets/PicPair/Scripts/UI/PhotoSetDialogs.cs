@@ -284,7 +284,9 @@ namespace PicPair.UI
             var previewFrame = UIKit.Img(root, Art.Ui("card_white"), "PreviewFrame", true, new Color32(218, 231, 250, 255), true);
             previewFrame.rectTransform.Place(new Vector2(0, 1), new Vector2(20, -20), new Vector2(260, 260), new Vector2(0, 1));
             previewFrame.pixelsPerUnitMultiplier = 1.4f;
-            var previewImage = UIKit.Rect("PreviewImage", previewFrame.transform).Stretch(10, 10, 10, 10).gameObject.AddComponent<RawImage>();
+            var previewViewport = UIKit.Rect("PreviewViewport", previewFrame.transform).Stretch(18, 18, 18, 18);
+            previewViewport.gameObject.AddComponent<RectMask2D>();
+            var previewImage = UIKit.Rect("PreviewImage", previewViewport).Stretch().gameObject.AddComponent<RawImage>();
             previewImage.color = Color.white;
             previewImage.raycastTarget = false;
             var aspect = previewImage.gameObject.AddComponent<AspectRatioFitter>();
