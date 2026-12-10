@@ -17,6 +17,24 @@
       "descriptionVi": "40 dụng cụ, kho báu và phụ kiện kỳ ảo cho chuyến phiêu lưu.",
       "version": "1.0.0",
       "manifestUrl": "https://raw.githubusercontent.com/Dev-GiaPhu/PicPair/main/PublicPacks/adventure-items/pack.json"
+    },
+    {
+      "id": "sweet-treats",
+      "nameEn": "Sweet Treats",
+      "nameVi": "Món ngọt",
+      "descriptionEn": "A colorful collection of 40 candy and dessert pictures.",
+      "descriptionVi": "Bộ sưu tập 40 hình kẹo và món tráng miệng đầy màu sắc.",
+      "version": "1.0.0",
+      "manifestUrl": "https://raw.githubusercontent.com/Dev-GiaPhu/PicPair/main/PublicPacks/sweet-treats/pack.json"
+    },
+    {
+      "id": "gem-gallery",
+      "nameEn": "Gem Gallery",
+      "nameVi": "Bộ sưu tập đá quý",
+      "descriptionEn": "A sparkling collection of 40 colorful gemstones and crystal cuts.",
+      "descriptionVi": "Bộ sưu tập 40 viên đá quý và pha lê nhiều màu sắc.",
+      "version": "1.0.0",
+      "manifestUrl": "https://raw.githubusercontent.com/Dev-GiaPhu/PicPair/main/PublicPacks/gem-gallery/pack.json"
     }
   ]
 }
