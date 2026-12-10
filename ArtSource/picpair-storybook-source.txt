@@ -1,0 +1,9 @@
+PicPair storybook illustration pack
+
+20 original animals in a hand-painted 2D children's picture-book style with clean ink outlines and warm flat colors. This is a separate style pack from the soft 3D toy originals and the retro Pokémon sprites.
+
+Sprites in order: tiger, zebra, cow, pig, goat, horse, kangaroo, koala, red panda, dolphin, swan, pelican, mouse, hamster, mole, lemur, wombat, lizard, lobster, donkey.
+
+Source sheet: Codex generated image exec-165c092b-5c45-4bed-807a-14f764e39b72.png
+Processing: generate2dsprite creature single, 4 columns x 5 rows, transparent export, strict QC with visually-reviewed source-cell edge allowance for a few complete silhouettes.
+Destination: Assets/PicPair/Resources/PicPair/Sprites/creatures/storybook/

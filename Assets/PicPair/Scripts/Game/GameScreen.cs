@@ -15,7 +15,7 @@ namespace PicPair.Game
     public sealed class GameScreen : ScreenBase
     {
         private const int StartHints = 2, StartShuffles = 2, StartFreezes = 1;
-        private const float ComboWindow = 4f, MismatchPenalty = 2f, FreezeSeconds = 10f, ReviveSeconds = 30f;
+        private const float ComboWindow = 4f, FreezeSeconds = 10f, ReviveSeconds = 30f;
 
         private BoardView board;
         private RectTransform boardArea;
@@ -31,6 +31,7 @@ namespace PicPair.Game
         private float timeLeft, timeTotal, lastMatchTime = -99f, freezeLeft, nextTick;
         private bool running, revived, ending;
         private int buildToken;
+        private float nextCheckpointAt;
 
         // ------------------------------------------------------------ layout
 
@@ -104,17 +105,14 @@ namespace PicPair.Game
             boardArea = UIKit.Rect("BoardArea", Root);
             boardArea.anchorMin = Vector2.zero;
             boardArea.anchorMax = Vector2.one;
-            boardArea.offsetMin = new Vector2(250, 20);
-            boardArea.offsetMax = new Vector2(-230, -170);
+            boardArea.offsetMin = new Vector2(235, 12);
+            boardArea.offsetMax = new Vector2(-215, -160);
             board = BoardView.Create(boardArea);
             board.Matched += OnMatched;
             board.Mismatched += () =>
             {
                 combo = 0;
                 mismatches++;
-                // A wrong pair costs time.
-                timeLeft = Mathf.Max(0f, timeLeft - MismatchPenalty);
-                Fx.FloatText(timerRoot, Loc.T("time_penalty", (int)MismatchPenalty), UIKit.Coral, 44, new Vector2(300, -40));
                 UpdateHud();
             };
             board.Cleared += OnCleared;
@@ -130,11 +128,28 @@ namespace PicPair.Game
 
         public void StartLevel(int lv)
         {
+            SaveSystem.Data.activePairRun = null;
+            SaveSystem.Save();
             level = Mathf.Max(1, lv);
-            StartCoroutine(BuildLevel(++buildToken));
+            StartCoroutine(BuildLevel(++buildToken, null));
         }
 
-        private IEnumerator BuildLevel(int token)
+        public void ResumeSavedRun()
+        {
+            var saved = SaveSystem.Data.activePairRun;
+            if (saved == null || saved.rows <= 0 || saved.cols <= 0 || saved.tiles == null || saved.frozen == null ||
+                saved.tiles.Length != saved.rows * saved.cols || saved.frozen.Length != saved.tiles.Length)
+            {
+                SaveSystem.ClearPairRun();
+                return;
+            }
+            SaveSystem.Data.photoSet = saved.photoSet ?? "";
+            SaveSystem.Save();
+            level = Mathf.Max(1, saved.level);
+            StartCoroutine(BuildLevel(++buildToken, saved));
+        }
+
+        private IEnumerator BuildLevel(int token, PairRunSave resume)
         {
             running = false;
             ending = false;
@@ -151,33 +166,90 @@ namespace PicPair.Game
             loadingText.transform.localScale = Vector3.one;
 
             spec = LevelSpec.For(level, Pictures.Available);
-            // A new layout and new pictures every time, even when replaying the same level.
-            spec.Seed = Pictures.NewSeed(level);
-            var task = Task.Run(() => LevelGenerator.Generate(spec));
-            while (!task.IsCompleted) yield return null;
+            Board levelBoard;
+            if (resume != null)
+            {
+                spec.Seed = resume.seed;
+                spec.Shift = (ShiftMode)resume.shift;
+                var layout = new int[resume.rows, resume.cols];
+                var frozen = new bool[resume.rows, resume.cols];
+                for (int i = 0; i < resume.tiles.Length; i++)
+                {
+                    layout[i / resume.cols, i % resume.cols] = resume.tiles[i];
+                    frozen[i / resume.cols, i % resume.cols] = resume.frozen[i];
+                }
+                levelBoard = new Board(resume.rows, resume.cols) { Shift = spec.Shift };
+                levelBoard.SetLayout(layout, frozen);
+            }
+            else
+            {
+                // A new layout and new pictures every time, even when replaying the same level.
+                spec.Seed = Pictures.NewSeed(level);
+                var task = Task.Run(() => LevelGenerator.Generate(spec));
+                while (!task.IsCompleted) yield return null;
+                if (token != buildToken) yield break;
+                if (task.IsFaulted)
+                {
+                    Debug.LogException(task.Exception);
+                    App.I.Toast("Error");
+                    yield break;
+                }
+                levelBoard = task.Result;
+            }
             if (token != buildToken) yield break;
             loadingText.transform.parent.gameObject.SetActive(false);
-            if (task.IsFaulted)
-            {
-                Debug.LogException(task.Exception);
-                App.I.Toast("Error");
-                yield break;
-            }
 
             // Pick this level's pictures: photos of the chosen set first, then animals.
             var (typeSprites, typePhoto) = Pictures.Pick(spec.Types, spec.Seed);
 
             Canvas.ForceUpdateCanvases();
-            board.Build(task.Result, typeSprites, typePhoto, spec.Seed);
+            board.Build(levelBoard, typeSprites, typePhoto, spec.Seed);
             board.InputEnabled = true;
-            timeTotal = spec.Seconds;
-            timeLeft = timeTotal;
+            timeTotal = resume != null ? Mathf.Max(1f, resume.timeTotal) : 300f;
+            timeLeft = resume != null ? Mathf.Clamp(resume.timeLeft, 0f, timeTotal) : timeTotal;
+            freezeLeft = resume != null ? Mathf.Max(0f, resume.freezeLeft) : 0f;
+            if (resume != null)
+            {
+                score = resume.score;
+                mismatches = resume.mismatches;
+                hints = resume.hints;
+                shuffles = resume.shuffles;
+                freezes = resume.freezes;
+                revived = resume.revived;
+            }
             UpdateRulePanel();
             UpdateHud();
-            Banner();
-            AudioFx.Play(Sfx.Whoosh);
+            if (resume == null)
+            {
+                Banner();
+                AudioFx.Play(Sfx.Whoosh);
+                if (!ShowPhaseIntro()) running = true;
+            }
+            else running = timeLeft > 0f && levelBoard.Remaining > 0;
+            SaveCheckpoint();
+        }
 
-            if (!ShowPhaseIntro()) running = true;
+        public void SaveCheckpoint()
+        {
+            if (board == null || board.Model == null || ending || board.Model.Remaining <= 0 || timeLeft <= 0f) return;
+            var model = board.Model;
+            var saved = new PairRunSave
+            {
+                level = level, score = score, mismatches = mismatches, hints = hints, shuffles = shuffles, freezes = freezes,
+                seed = spec != null ? spec.Seed : 0, rows = model.Rows, cols = model.Cols, shift = (int)model.Shift,
+                timeLeft = timeLeft, timeTotal = timeTotal, freezeLeft = freezeLeft, photoSet = SaveSystem.Data.photoSet,
+                tiles = new int[model.Rows * model.Cols], frozen = new bool[model.Rows * model.Cols], revived = revived
+            };
+            for (int r = 1; r <= model.Rows; r++)
+                for (int c = 1; c <= model.Cols; c++)
+                {
+                    int i = (r - 1) * model.Cols + c - 1;
+                    var cell = new Cell(r, c);
+                    saved.tiles[i] = model.Get(cell);
+                    saved.frozen[i] = model.IsFrozen(cell);
+                }
+            SaveSystem.Data.activePairRun = saved;
+            SaveSystem.Save();
         }
 
         private void Banner()
@@ -291,8 +363,9 @@ namespace PicPair.Game
             lastMatchTime = Time.unscaledTime;
             int gained = 100 * combo + (result.Path.Count - 2) * 20;
             score += gained;
+            SaveCheckpoint();
 
-            AudioFx.Play(Sfx.Match, 1f + Mathf.Min(combo - 1, 8) * 0.06f);
+        AudioFx.PlayForSelectedPack(Sfx.Match, 1f + Mathf.Min(combo - 1, 8) * 0.06f);
             Fx.FloatText(a.Rt, "+" + gained, Color.white, 50);
 
             if (combo >= 2)
@@ -334,6 +407,7 @@ namespace PicPair.Game
             int stars = helps == 0 && mismatches <= 2 ? 3 : helps <= 1 && mismatches <= 5 ? 2 : 1;
             score += Mathf.RoundToInt(timeLeft) * 10;
             var data = SaveSystem.Data;
+            data.activePairRun = null;
             int rank = data.Record(GameMode.Pair, level, stars, score);
             SaveSystem.Save();
 
@@ -356,6 +430,7 @@ namespace PicPair.Game
             if (ending) return;
             ending = true;
             running = false;
+            SaveSystem.ClearPairRun();
             board.InputEnabled = false;
             AudioFx.Play(Sfx.Lose);
             Haptics.Heavy();
@@ -393,6 +468,7 @@ namespace PicPair.Game
                 hints--;
                 AudioFx.Play(Sfx.Hint);
                 UpdateHud();
+                SaveCheckpoint();
             }
         }
 
@@ -402,6 +478,7 @@ namespace PicPair.Game
             shuffles--;
             board.Shuffle();
             UpdateHud();
+            SaveCheckpoint();
         }
 
         private void UseFreeze()
@@ -413,6 +490,7 @@ namespace PicPair.Game
             Haptics.Medium();
             Fx.Burst(timerRoot, UIKit.Sky, 24, 900f, 60f);
             UpdateHud();
+            SaveCheckpoint();
         }
 
         // ------------------------------------------------------------ HUD & timer
@@ -429,6 +507,11 @@ namespace PicPair.Game
         private void Update()
         {
             if (!running || App.I.HasDialog) return;
+            if (Time.unscaledTime >= nextCheckpointAt)
+            {
+                nextCheckpointAt = Time.unscaledTime + 2f;
+                SaveCheckpoint();
+            }
             // Last pair is gone: stop the clock so it can't run out while the
             // clear animation plays, and let the win go through.
             if (BoardCleared) { CheckEnd(); return; }
@@ -473,6 +556,7 @@ namespace PicPair.Game
         private void OpenPause()
         {
             if (!running && !ending && board.Model == null) return;
+            SaveCheckpoint();
             var d = Dialog.Create<PauseDialog>();
             d.OnRestart = () => StartLevel(level);
             d.OnLevels = () => App.I.ShowLevels(GameMode.Pair);
@@ -487,6 +571,7 @@ namespace PicPair.Game
 
         protected override void OnHidden()
         {
+            SaveCheckpoint();
             running = false;
             buildToken++;
         }

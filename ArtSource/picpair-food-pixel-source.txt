@@ -1,0 +1,9 @@
+PicPair food picture pack
+
+20 original food and drink icons in a bright retro pixel-art style, kept as a separate pack from the soft toy animals, storybook animals, and classic Pokémon pack.
+
+Sprites in order: strawberry, pineapple, watermelon, cupcake, donut, ice cream, macaron, pudding, bubble tea, lemonade, coffee, burger, fries, pizza, sushi, ramen, onigiri, waffle, croissant, pancakes.
+
+Source sheet: Codex generated image exec-4eafd870-295d-4e78-8909-b5c8205f163e.png
+Processing: generate2dsprite asset single, 4 columns x 5 rows, magenta cleanup, strict QC with visually reviewed source-cell edge allowance.
+Destination: Assets/PicPair/Resources/PicPair/Sprites/creatures/foodpixel/

@@ -49,6 +49,9 @@ namespace PicPair.Services
 
         private static readonly Dictionary<string, Sprite> Cache = new Dictionary<string, Sprite>();
         private static List<Sprite> creatures;
+        private static List<Sprite> pokemon;
+        private static List<Sprite> storybook;
+        private static List<Sprite> foodPixel;
         private static TMP_FontAsset font;
         private static Material titleMat, softMat, plainMat, darkOutlineMat;
 
@@ -82,10 +85,58 @@ namespace PicPair.Services
             {
                 if (creatures == null)
                 {
-                    creatures = new List<Sprite>(Resources.LoadAll<Sprite>("PicPair/Sprites/creatures"));
+                    creatures = new List<Sprite>();
+                    var names = new HashSet<string>();
+                    foreach (var sprite in Resources.LoadAll<Sprite>("PicPair/Sprites/creatures"))
+                        if (!sprite.name.Contains("_pokemon_") && !sprite.name.Contains("_storybook_") && !sprite.name.StartsWith("food_") && names.Add(sprite.name)) creatures.Add(sprite);
+                    // Added originals live outside the generated root so ArtGenerator's slicer preserves them.
+                    foreach (var sprite in Resources.LoadAll<Sprite>("PicPair/Sprites/creatures/extra"))
+                        if (names.Add(sprite.name)) creatures.Add(sprite);
                     creatures.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
                 }
                 return creatures;
+            }
+        }
+
+        /// <summary>The separate classic Pokémon picture pack.</summary>
+        public static IReadOnlyList<Sprite> Pokemon
+        {
+            get
+            {
+                if (pokemon == null)
+                {
+                    pokemon = new List<Sprite>(Resources.LoadAll<Sprite>("PicPair/Sprites/creatures/pokemon"));
+                    pokemon.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+                }
+                return pokemon;
+            }
+        }
+
+        /// <summary>The separate 2D storybook illustration pack.</summary>
+        public static IReadOnlyList<Sprite> Storybook
+        {
+            get
+            {
+                if (storybook == null)
+                {
+                    storybook = new List<Sprite>(Resources.LoadAll<Sprite>("PicPair/Sprites/creatures/storybook"));
+                    storybook.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+                }
+                return storybook;
+            }
+        }
+
+        /// <summary>The separate retro pixel-art food and drink pack.</summary>
+        public static IReadOnlyList<Sprite> FoodPixel
+        {
+            get
+            {
+                if (foodPixel == null)
+                {
+                    foodPixel = new List<Sprite>(Resources.LoadAll<Sprite>("PicPair/Sprites/creatures/foodpixel"));
+                    foodPixel.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+                }
+                return foodPixel;
             }
         }
 

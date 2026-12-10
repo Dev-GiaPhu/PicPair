@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using PicPair.Images;
 using PicPair.Services;
@@ -16,10 +17,11 @@ namespace PicPair.UI
         private RectTransform setList, grid, rightSide, emptyRight;
         private TextMeshProUGUI setName, countText, emptyText;
         private PhotoSet current;
+        private Action backAction;
 
         protected override void Build()
         {
-            var back = UIKit.IconButton(Root, "red", "back", 116, () => App.I.Show(App.I.Menu));
+            var back = UIKit.IconButton(Root, "red", "back", 116, GoBack);
             ((RectTransform)back.transform).Place(new Vector2(0, 1), new Vector2(40, -30), new Vector2(116, 122), new Vector2(0, 1));
 
             var title = UIKit.Img(Root, Art.Ui("ribbon"), "Ribbon", true).rectTransform;
@@ -156,7 +158,17 @@ namespace PicPair.UI
             Refresh();
         }
 
-        public override void OnBack() => App.I.Show(App.I.Menu);
+        public void SetBackAction(Action action) => backAction = action;
+
+        private void GoBack()
+        {
+            var action = backAction;
+            backAction = null;
+            if (action != null) action();
+            else App.I.Show(App.I.Menu);
+        }
+
+        public override void OnBack() => GoBack();
 
         private void Refresh()
         {

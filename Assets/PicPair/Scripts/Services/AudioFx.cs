@@ -1,10 +1,11 @@
 using System;
 using System.Collections.Generic;
+using PicPair.Game;
 using UnityEngine;
 
 namespace PicPair.Services
 {
-    public enum Sfx { Click, Hover, Select, Match, Error, Shuffle, Hint, Freeze, Win, Lose, Star, Tick, Pop, Whoosh, Ice }
+    public enum Sfx { Click, Hover, Select, Match, Error, OhNo, Shuffle, Hint, Freeze, Win, Lose, Star, Tick, Pop, Whoosh, Ice }
 
     /// <summary>
     /// All sounds are synthesised at startup (no audio files needed). Swap in real clips later by
@@ -55,6 +56,8 @@ namespace PicPair.Services
             clips[Sfx.Match] = Make("match", 0.42f, t =>
                 Bell(t, 1046.5f, 0f) + Bell(t, 1318.5f, 0.06f) + Bell(t, 1568f, 0.12f));
             clips[Sfx.Error] = Make("error", 0.2f, t => Square(t, 150) * 0.25f * Env(t, 0.005f, 0.2f) + Square(t, 156) * 0.2f * Env(t, 0.005f, 0.2f));
+            // Drop the original game's clip at Resources/PicPair/Audio/OhNo to override this fallback.
+            clips[Sfx.OhNo] = Resources.Load<AudioClip>("PicPair/Audio/OhNo") ?? clips[Sfx.Error];
             clips[Sfx.Shuffle] = Make("shuffle", 0.45f, t => Noise() * 0.35f * Mathf.Sin(Mathf.PI * t / 0.45f) * (0.5f + 0.5f * Mathf.Sin(t * 60)));
             clips[Sfx.Whoosh] = Make("whoosh", 0.3f, t => Noise() * 0.25f * Mathf.Sin(Mathf.PI * t / 0.3f));
             clips[Sfx.Hint] = Make("hint", 0.5f, t => Bell(t, 1760, 0) * 0.7f + Bell(t, 2349, 0.12f) * 0.7f);
@@ -78,17 +81,25 @@ namespace PicPair.Services
         public static void Play(Sfx sfx, float pitch = 1f, float volume = 1f)
         {
             if (Instance == null || !SaveSystem.Data.sound) return;
-            Instance.PlayInternal(sfx, pitch, volume);
+            Instance.PlayInternal(sfx, null, pitch, volume);
         }
 
-        private void PlayInternal(Sfx sfx, float pitch, float volume)
+        /// <summary>Uses an image pack's sound override when present, falling back to the game's usual sound.</summary>
+        public static void PlayForSelectedPack(Sfx sfx, float pitch = 1f, float volume = 1f)
+        {
+            if (Instance == null || !SaveSystem.Data.sound) return;
+            Instance.PlayInternal(sfx, Pictures.PackSound(SaveSystem.Data.photoSet, sfx), pitch, volume);
+        }
+
+        private void PlayInternal(Sfx sfx, AudioClip packClip, float pitch, float volume)
         {
             if (sfx == Sfx.Hover)
             {
                 if (Time.unscaledTime - lastHover < 0.05f) return;
                 lastHover = Time.unscaledTime;
             }
-            if (!Override.TryGetValue(sfx, out var clip) && !clips.TryGetValue(sfx, out clip)) return;
+            var clip = packClip;
+            if (clip == null && !Override.TryGetValue(sfx, out clip) && !clips.TryGetValue(sfx, out clip)) return;
             var v = voices[nextVoice];
             nextVoice = (nextVoice + 1) % voices.Length;
             v.pitch = pitch;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using PicPair.Game;
 using PicPair.Images;
 using PicPair.Services;
 using TMPro;
@@ -8,7 +9,7 @@ using UnityEngine.UI;
 
 namespace PicPair.UI
 {
-    /// <summary>Before playing: pick the pictures (the built-in animals or one of the player's photo sets).</summary>
+    /// <summary>Before playing: pick an independent built-in art pack or one of the player's photo sets.</summary>
     public sealed class SetPickerDialog : Dialog
     {
         protected override Vector2 Size => new Vector2(1560, 900);
@@ -17,11 +18,11 @@ namespace PicPair.UI
         private string chosen;
         private readonly Dictionary<string, Image> cards = new Dictionary<string, Image>();
 
-        public static void Open(GameMode mode)
+        public static void Open(GameMode mode, string preferredSet = null)
         {
             var d = Create<SetPickerDialog>();
             d.mode = mode;
-            d.Fill();
+            d.Fill(preferredSet);
         }
 
         protected override void Build()
@@ -56,6 +57,9 @@ namespace PicPair.UI
 
             var manage = UIKit.Button(Body, "purple", "manage_sets", "photo", new Vector2(460, 130), () =>
             {
+                GameMode returnMode = mode;
+                string returnSet = chosen;
+                App.I.PhotosPage.SetBackAction(() => SetPickerDialog.Open(returnMode, returnSet));
                 Close();
                 App.I.Show(App.I.PhotosPage);
             }, 40);
@@ -65,17 +69,23 @@ namespace PicPair.UI
             play.transform.Punch(0.08f, 0.6f);
         }
 
-        private void Fill()
+        private void Fill(string preferredSet = null)
         {
-            chosen = SaveSystem.Data.photoSet ?? "";
-            if (chosen != "" && App.I.Photos.Find(chosen) == null) chosen = "";
+            chosen = preferredSet ?? SaveSystem.Data.photoSet ?? "";
+            if (chosen != "" && chosen != Pictures.PokemonSetId && chosen != Pictures.StorybookSetId && chosen != Pictures.FoodPixelSetId && !Pictures.HasInstalledPack(chosen) && App.I.Photos.Find(chosen) == null) chosen = "";
             AddCard("", Loc.T("animals"), Loc.T("n_pictures", Art.Creatures.Count), null);
+            AddCard(Pictures.PokemonSetId, Loc.T("pokemon_classic"), Loc.T("n_pictures", Art.Pokemon.Count), null);
+            AddCard(Pictures.StorybookSetId, Loc.T("storybook_illustrated"), Loc.T("n_pictures", Art.Storybook.Count), null);
+            AddCard(Pictures.FoodPixelSetId, Loc.T("food_pixel"), Loc.T("n_pictures", Art.FoodPixel.Count), null);
+            foreach (var pack in Pictures.InstalledPacks)
+                AddCard(pack.Id, pack.Name, Loc.T("n_pictures", pack.Sprites.Count), null, pack.Sprites);
             foreach (var set in App.I.Photos.Sets)
                 AddCard(set.Id, set.Name, set.Photos.Count == 0 ? Loc.T("set_empty") : Loc.T("n_photos", set.Photos.Count), set);
+            AddExpansionPackCard();
             Highlight();
         }
 
-        private void AddCard(string id, string name, string sub, PhotoSet set)
+        private void AddCard(string id, string name, string sub, PhotoSet set, IReadOnlyList<Sprite> packPreview = null)
         {
             var root = UIKit.Rect("Card", grid);
             var bg = UIKit.Img(root, Art.Ui("card_white"), "BG", true, null, true);
@@ -85,7 +95,11 @@ namespace PicPair.UI
 
             // 2x2 thumbnails
             var thumbs = new List<Sprite>();
-            if (set == null) for (int i = 0; i < 4 && i < Art.Creatures.Count; i++) thumbs.Add(Art.Creatures[i * 9 % Art.Creatures.Count]);
+            if (set == null)
+            {
+                var builtIn = packPreview ?? (id == Pictures.PokemonSetId ? Art.Pokemon : id == Pictures.StorybookSetId ? Art.Storybook : id == Pictures.FoodPixelSetId ? Art.FoodPixel : Art.Creatures);
+                for (int i = 0; i < 4 && i < builtIn.Count; i++) thumbs.Add(builtIn[i * 9 % builtIn.Count]);
+            }
             else for (int i = 0; i < 4 && i < set.Photos.Count; i++) thumbs.Add(PhotoSprites.Get(set.Photos[i]));
             for (int i = 0; i < 4; i++)
             {
@@ -119,6 +133,32 @@ namespace PicPair.UI
             };
         }
 
+        private void AddExpansionPackCard()
+        {
+            var root = UIKit.Rect("ExpansionPacks", grid);
+            var bg = UIKit.Img(root, Art.Ui("card_white"), "BG", true, new Color32(235, 244, 255, 255), true);
+            bg.rectTransform.Stretch();
+            bg.pixelsPerUnitMultiplier = 1.4f;
+            var circle = UIKit.Img(root, Art.Ui("circle"), "IconCircle", false, new Color32(207, 225, 255, 255));
+            circle.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 80), new Vector2(112, 112));
+            var plus = UIKit.Img(circle.transform, Art.Icon("plus"), "Plus");
+            plus.rectTransform.Stretch(14, 14, 14, 14);
+            var title = UIKit.LocText(root, "expansion_packs", 32, UIKit.Ink, null, TextAlignmentOptions.Center);
+            title.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 88), new Vector2(300, 46));
+            title.textWrappingMode = TextWrappingModes.NoWrap;
+            var sub = UIKit.LocText(root, "browse_expansion_packs", 20, new Color(UIKit.Ink.r, UIKit.Ink.g, UIKit.Ink.b, 0.62f), null, TextAlignmentOptions.Center).Body();
+            sub.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 36), new Vector2(300, 38));
+            var button = root.gameObject.AddComponent<PicButton>();
+            button.Visual = bg.rectTransform;
+            var selectedMode = mode;
+            var selectedSet = chosen;
+            button.OnClick = () => DownloadPacksDialog.Open(() =>
+            {
+                Close();
+                Tween.Delay(0.22f, () => SetPickerDialog.Open(selectedMode, selectedSet));
+            });
+        }
+
         private void Highlight()
         {
             foreach (var kv in cards)
@@ -145,6 +185,218 @@ namespace PicPair.UI
             SaveSystem.Save();
             Close();
             App.I.OpenLevel(mode, Mathf.Max(1, SaveSystem.Data.Of(mode).unlocked));
+        }
+    }
+
+    /// <summary>Browses optional image expansion packs from the repository catalog.</summary>
+    public sealed class DownloadPacksDialog : Dialog
+    {
+        protected override Vector2 Size => new Vector2(1280, 900);
+        private RectTransform grid;
+        private TextMeshProUGUI status;
+        private Action returnToPicker;
+        private readonly List<Texture2D> previewTextures = new List<Texture2D>();
+        private GameObject retryButton;
+
+        public static void Open(Action onReturnToPicker)
+        {
+            var dialog = Create<DownloadPacksDialog>();
+            dialog.returnToPicker = onReturnToPicker;
+            dialog.LoadCatalog();
+        }
+
+        protected override void Build()
+        {
+            Title("expansion_packs");
+            CloseButton();
+            status = UIKit.LocText(Body, "expansion_packs_loading", 34, UIKit.Ink, null, TextAlignmentOptions.Center).Body();
+            status.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -35), new Vector2(900, 52), new Vector2(0.5f, 1));
+            var retry = UIKit.Button(Body, "yellow", "pack_retry", "retry", new Vector2(300, 84), LoadCatalog, 34);
+            ((RectTransform)retry.transform).Place(new Vector2(0.5f, 1), new Vector2(0, -108), new Vector2(300, 84), new Vector2(0.5f, 1));
+            retry.gameObject.SetActive(false);
+            retryButton = retry.gameObject;
+            var view = UIKit.Rect("Viewport", Body);
+            view.anchorMin = Vector2.zero;
+            view.anchorMax = Vector2.one;
+            view.offsetMin = new Vector2(0, 12);
+            view.offsetMax = new Vector2(0, -100);
+            view.gameObject.AddComponent<RectMask2D>();
+            var hit = view.gameObject.AddComponent<Image>();
+            hit.color = Color.clear;
+            grid = UIKit.Rect("Grid", view);
+            grid.anchorMin = new Vector2(0, 1);
+            grid.anchorMax = new Vector2(1, 1);
+            grid.pivot = new Vector2(0.5f, 1);
+            grid.offsetMin = grid.offsetMax = Vector2.zero;
+            var layout = grid.gameObject.AddComponent<GridLayoutGroup>();
+            layout.cellSize = new Vector2(1180, 300);
+            layout.spacing = new Vector2(16, 16);
+            layout.padding = new RectOffset(4, 4, 8, 8);
+            layout.childAlignment = TextAnchor.UpperCenter;
+            layout.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            layout.constraintCount = 1;
+            grid.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var scroll = view.gameObject.AddComponent<ScrollRect>();
+            scroll.viewport = view;
+            scroll.content = grid;
+            scroll.horizontal = false;
+            scroll.scrollSensitivity = 40;
+        }
+
+        private void LoadCatalog()
+        {
+            if (retryButton != null) retryButton.SetActive(false);
+            status.text = Loc.T("expansion_packs_loading");
+            for (int i = grid.childCount - 1; i >= 0; i--) Destroy(grid.GetChild(i).gameObject);
+            foreach (var texture in previewTextures) if (texture != null) Destroy(texture);
+            previewTextures.Clear();
+            App.I.FetchPicturePackCatalog((catalog, error) =>
+            {
+                if (this == null) return;
+                if (!string.IsNullOrEmpty(error))
+                {
+                    status.text = Loc.T("expansion_packs_error");
+                    if (retryButton != null) retryButton.SetActive(true);
+                    Debug.LogWarning("[PicPair] Could not load expansion pack catalog: " + error);
+                    return;
+                }
+                if (catalog.packs.Length == 0)
+                {
+                    status.text = Loc.T("expansion_packs_empty");
+                    return;
+                }
+                status.text = "";
+                foreach (var pack in catalog.packs) AddPackCard(pack);
+            });
+        }
+
+        private void AddPackCard(RemotePicturePackEntry pack)
+        {
+            var root = UIKit.Rect("Pack_" + pack.id, grid);
+            var bg = UIKit.Img(root, Art.Ui("card_white"), "BG", true, null, true);
+            bg.rectTransform.Stretch();
+            bg.pixelsPerUnitMultiplier = 1.4f;
+            var previewFrame = UIKit.Img(root, Art.Ui("card_white"), "PreviewFrame", true, new Color32(218, 231, 250, 255), true);
+            previewFrame.rectTransform.Place(new Vector2(0, 1), new Vector2(20, -20), new Vector2(260, 260), new Vector2(0, 1));
+            previewFrame.pixelsPerUnitMultiplier = 1.4f;
+            var previewImage = UIKit.Rect("PreviewImage", previewFrame.transform).Stretch(10, 10, 10, 10).gameObject.AddComponent<RawImage>();
+            previewImage.color = Color.white;
+            previewImage.raycastTarget = false;
+            var aspect = previewImage.gameObject.AddComponent<AspectRatioFitter>();
+            aspect.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+            aspect.aspectRatio = 1f;
+
+            var previewMark = UIKit.Img(root, Art.Icon("photo"), "PreviewPlaceholder", false, new Color(UIKit.Ink.r, UIKit.Ink.g, UIKit.Ink.b, 0.28f));
+            previewMark.rectTransform.Place(new Vector2(0, 1), new Vector2(82, -82), new Vector2(136, 136), new Vector2(0, 1));
+            string name = Loc.Current == Lang.Vi ? pack.nameVi : pack.nameEn;
+            string description = Loc.Current == Lang.Vi ? pack.descriptionVi : pack.descriptionEn;
+            var title = UIKit.Text(root, string.IsNullOrWhiteSpace(name) ? pack.id : name, 48, UIKit.Ink, null, TextAlignmentOptions.Left);
+            title.rectTransform.Place(new Vector2(0, 1), new Vector2(310, -24), new Vector2(780, 68), new Vector2(0, 1));
+            title.textWrappingMode = TextWrappingModes.NoWrap;
+            title.overflowMode = TextOverflowModes.Ellipsis;
+            var descriptionText = UIKit.Text(root, string.IsNullOrWhiteSpace(description) ? "" : description, 30, new Color(UIKit.Ink.r, UIKit.Ink.g, UIKit.Ink.b, 0.72f), null, TextAlignmentOptions.TopLeft).Body();
+            descriptionText.rectTransform.Place(new Vector2(0, 1), new Vector2(310, -110), new Vector2(810, 112), new Vector2(0, 1));
+            descriptionText.textWrappingMode = TextWrappingModes.Normal;
+            var version = UIKit.Text(root, string.IsNullOrWhiteSpace(pack.version) ? "" : "v" + pack.version, 24, new Color(UIKit.Ink.r, UIKit.Ink.g, UIKit.Ink.b, 0.62f), null, TextAlignmentOptions.Left);
+            version.rectTransform.Place(new Vector2(0, 0), new Vector2(310, 22), new Vector2(200, 34), new Vector2(0, 0));
+            bool isInstalled = Pictures.HasInstalledPack(pack.id);
+            string buttonKey = isInstalled ? "pack_remove" : "pack_download";
+            var button = UIKit.Button(root, isInstalled ? "red" : "green", buttonKey, isInstalled ? "trash" : "plus", new Vector2(250, 88), null, 32);
+            ((RectTransform)button.transform).Place(new Vector2(1, 0), new Vector2(-18, 18), new Vector2(250, 88), new Vector2(1, 0));
+
+            App.I.FetchPicturePackPreview(pack, texture =>
+            {
+                if (this == null || previewImage == null || texture == null)
+                {
+                    if (texture != null) Destroy(texture);
+                    return;
+                }
+                previewTextures.Add(texture);
+                previewImage.texture = texture;
+                aspect.aspectRatio = texture.height == 0 ? 1f : (float)texture.width / texture.height;
+                previewMark.gameObject.SetActive(false);
+            });
+            if (isInstalled)
+            {
+                var picButton = button.GetComponent<PicButton>();
+                if (picButton != null) picButton.OnClick = () => App.I.Confirm(Loc.T("remove_pack_confirm", name), () =>
+                {
+                    if (!Pictures.RemoveInstalledPack(pack.id))
+                    {
+                        status.text = Loc.T("pack_remove_error");
+                        return;
+                    }
+                    Close();
+                    Tween.Delay(0.22f, () => returnToPicker?.Invoke());
+                });
+                return;
+            }
+            var text = button.GetComponentInChildren<TextMeshProUGUI>();
+            var component = button.GetComponent<PicButton>();
+            if (component != null) component.OnClick = () =>
+            {
+                component.enabled = false;
+                if (text != null) text.text = Loc.T("pack_downloading");
+                App.I.DownloadPicturePack(pack, error =>
+                {
+                    if (this == null) return;
+                    if (!string.IsNullOrEmpty(error))
+                    {
+                        Debug.LogWarning("[PicPair] Expansion pack download failed: " + error);
+                        status.text = Loc.T("pack_download_error");
+                        if (text != null) text.text = Loc.T("pack_download");
+                        component.enabled = true;
+                        return;
+                    }
+                    Close();
+                    Tween.Delay(0.22f, () => returnToPicker?.Invoke());
+                });
+            };
+        }
+
+        private void OnDestroy()
+        {
+            foreach (var texture in previewTextures) if (texture != null) Destroy(texture);
+            previewTextures.Clear();
+        }
+    }
+
+    /// <summary>Ask what to do with an unfinished Pair game immediately after choosing that mode.</summary>
+    public sealed class ContinueRunDialog : Dialog
+    {
+        protected override Vector2 Size => new Vector2(1040, 600);
+        private GameMode mode;
+
+        public static void Open(GameMode mode)
+        {
+            var dialog = Create<ContinueRunDialog>();
+            dialog.mode = mode;
+            dialog.Dismissable = false;
+        }
+
+        protected override void Build()
+        {
+            Title("continue_question");
+            var message = UIKit.LocText(Body, "continue_prompt", 42, UIKit.Ink, null, TextAlignmentOptions.Center);
+            message.rectTransform.Stretch(20, 20, 90, 210);
+            message.Body();
+
+            var resume = UIKit.Button(Body, "green", "resume", "play", new Vector2(340, 120), Continue, 38);
+            ((RectTransform)resume.transform).Place(new Vector2(0.5f, 0), new Vector2(205, 52), new Vector2(340, 120));
+            var fresh = UIKit.Button(Body, "purple", "new_game", "shuffle", new Vector2(340, 120), NewGame, 38);
+            ((RectTransform)fresh.transform).Place(new Vector2(0.5f, 0), new Vector2(-205, 52), new Vector2(340, 120));
+        }
+
+        private void Continue()
+        {
+            Close();
+            App.I.ResumePairRun();
+        }
+
+        private void NewGame()
+        {
+            Close();
+            SetPickerDialog.Open(mode);
         }
     }
 

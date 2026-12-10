@@ -108,7 +108,7 @@ namespace PicPair.Core
             // Time: tight from the start, tightening steadily, never below 1.5s per pair.
             double perPair = Math.Max(1.5, 3.0 - level * 0.06);
             if (spec.Shift != ShiftMode.None) perPair += 0.3;
-            spec.Seconds = (int)Math.Round(tiles / 2.0 * perPair + 10);
+            spec.Seconds = (int)Math.Round(tiles / 2.0 * perPair * 1.1 + 10);
             return spec;
         }
     }

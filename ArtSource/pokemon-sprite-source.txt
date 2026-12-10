@@ -1,0 +1,10 @@
+PicPair classic Pokémon sprite pack
+
+Sprite source: Pokémon Database, https://pokemondb.net/sprites
+Selected front-facing normal sprites:
+- Kanto: FireRed / LeafGreen
+- Johto favorites present in classic Pikachu-style tile games: Emerald
+
+The selected species are listed by filename in this folder. Sprites are cropped to their visible bounds and enlarged with nearest-neighbor sampling onto 256x256 transparent canvases to keep the original pixel edges crisp at tile size.
+
+Pokémon and the sprites remain the intellectual property of Nintendo, Game Freak, and The Pokémon Company. This source note does not grant reuse rights.

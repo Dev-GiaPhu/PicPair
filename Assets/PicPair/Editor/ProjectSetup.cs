@@ -130,6 +130,7 @@ namespace PicPair.EditorTools
         [MenuItem("PicPair/Build/Windows")]
         public static void BuildWindows()
         {
+            ApplyVersion();
             HotUpdateBuild.Ensure(false); // Windows (Mono) keeps the game code compiled in
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {

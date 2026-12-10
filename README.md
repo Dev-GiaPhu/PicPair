@@ -50,7 +50,7 @@ Assets/PicPair/
 ```
 
 Thêm chuỗi ngôn ngữ: sửa bảng trong `Scripts/Services/Loc.cs`.
-Thay hình sinh vật bằng tranh của họa sĩ: đặt PNG 256x256 trong `Resources/PicPair/Sprites/creatures/` (tên sắp theo thứ tự).
+Thêm hình sinh vật mới vào bộ gốc: đặt PNG 256x256 trong `Resources/PicPair/Sprites/creatures/extra/` để ArtGenerator không ghi đè. Pokémon cổ điển (`creatures/pokemon/`), minh họa truyện tranh (`creatures/storybook/`) và món ăn pixel (`creatures/foodpixel/`) là các lựa chọn độc lập trong hộp thoại **Chọn bộ ảnh**.
 
 ## Ảnh người chơi
 
@@ -61,4 +61,4 @@ Thay hình sinh vật bằng tranh của họa sĩ: đặt PNG 256x256 trong `Re
 ## Giấy phép tài nguyên
 
 - Font SN Pro: SIL Open Font License (`Resources/PicPair/Fonts/SNPro-OFL.txt`).
-- Toàn bộ hình và âm thanh khác do code trong dự án tạo ra.
+- 40 hình thú gốc được dựng bằng code; các pack riêng gồm 20 hình đồ chơi 3D, 20 hình truyện tranh, 20 món ăn pixel và bộ Pokémon cổ điển (xem các file nguồn tương ứng trong `ArtSource/`). Màn nối cặp lưu trạng thái chưa hoàn thành để tiếp tục từ hộp thoại chọn bộ ảnh. Âm thanh hiện được tổng hợp trong dự án; hiệu ứng sai có thể nạp clip `Resources/PicPair/Audio/OhNo`. Bộ Pokémon dùng sprite FireRed/LeafGreen và Emerald lấy từ Pokémon Database; Pokémon thuộc quyền của Nintendo, Game Freak và The Pokémon Company. Xem `ArtSource/pokemon-sprite-source.txt`.

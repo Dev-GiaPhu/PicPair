@@ -35,6 +35,9 @@ namespace PicPair.EditorTools
             settings.spriteBorder = border;
             settings.wrapMode = name == "bg_pattern" ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
             ti.SetTextureSettings(settings);
+            string normalizedPath = assetPath.Replace('\\', '/');
+            if (normalizedPath.Contains("/creatures/pokemon/") || normalizedPath.Contains("/creatures/foodpixel/"))
+                ti.filterMode = FilterMode.Point; // Preserve the crisp pixel edges in these separate pixel-art packs.
         }
     }
 }

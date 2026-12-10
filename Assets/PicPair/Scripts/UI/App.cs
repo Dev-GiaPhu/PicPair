@@ -1,4 +1,7 @@
+using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using PicPair.Game;
 using PicPair.Images;
 using PicPair.Services;
@@ -7,6 +10,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
+using UnityEngine.Networking;
 
 namespace PicPair.UI
 {
@@ -16,6 +20,7 @@ namespace PicPair.UI
     /// </summary>
     public sealed class App : MonoBehaviour
     {
+        public const string PicturePackCatalogUrl = "https://raw.githubusercontent.com/Dev-GiaPhu/PicPair/main/PublicPacks/catalog.json";
         public static App I { get; private set; }
 
         public RectTransform ScreensRoot { get; private set; }
@@ -65,6 +70,7 @@ namespace PicPair.UI
 
             Photos = new PhotoStore { LegacySetName = Loc.T("photo_set_n", 1) };
             Photos.Load();
+            Pictures.LoadInstalledPacks();
             if (SaveSystem.Data.photoSet == "?")
             {
                 // First run after photo sets were added: keep using the old photos if the player had any.
@@ -118,6 +124,8 @@ namespace PicPair.UI
         /// <summary>Switch the visual style: the whole UI is rebuilt with the new sprites.</summary>
         public void ApplyTheme(string id)
         {
+            bool resumePair = current == Game && SaveSystem.Data.activePairRun != null;
+            if (resumePair) Game.SaveCheckpoint();
             SaveSystem.Data.theme = id;
             SaveSystem.Save();
             Art.SetTheme(id);
@@ -125,6 +133,11 @@ namespace PicPair.UI
             AudioFx.MusicDuck(false);
             if (canvasGo != null) Destroy(canvasGo);
             BuildUi();
+            if (resumePair)
+            {
+                Show(Game, false);
+                Game.ResumeSavedRun();
+            }
         }
 
         /// <summary>Dev aid: "-picpair-shots &lt;folder&gt;" walks through the screens and saves PNGs, then quits.
@@ -494,6 +507,231 @@ namespace PicPair.UI
 
         public void OpenLevel(int level) => OpenLevel(GameMode.Pair, level);
 
+        public void ResumePairRun()
+        {
+            if (SaveSystem.Data.activePairRun == null) return;
+            LeaderboardDialog.LastMode = GameMode.Pair;
+            Show(Game);
+            Game.ResumeSavedRun();
+        }
+
+        public void RequestPlayMode(GameMode mode)
+        {
+            if (mode == GameMode.Pair && SaveSystem.Data.activePairRun != null)
+                ContinueRunDialog.Open(mode);
+            else
+                SetPickerDialog.Open(mode);
+        }
+
+        public void FetchPicturePackCatalog(Action<RemotePicturePackCatalog, string> completed)
+        {
+            StartCoroutine(FetchPicturePackCatalogRoutine(completed));
+        }
+
+        private IEnumerator FetchPicturePackCatalogRoutine(Action<RemotePicturePackCatalog, string> completed)
+        {
+            using (var request = UnityWebRequest.Get(PicturePackCatalogUrl))
+            {
+                request.timeout = 20;
+                yield return request.SendWebRequest();
+                if (request.result != UnityWebRequest.Result.Success)
+                {
+                    completed?.Invoke(null, request.error ?? "Network error");
+                    yield break;
+                }
+                RemotePicturePackCatalog catalog;
+                try { catalog = JsonUtility.FromJson<RemotePicturePackCatalog>(request.downloadHandler.text); }
+                catch (Exception e) { completed?.Invoke(null, e.Message); yield break; }
+                if (catalog == null || catalog.packs == null) { completed?.Invoke(null, "Invalid catalog"); yield break; }
+                var clean = new List<RemotePicturePackEntry>();
+                var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var item in catalog.packs)
+                    if (item != null && Pictures.IsValidPackId(item.id) && IsGithubRawUrl(item.manifestUrl) && ids.Add(item.id)) clean.Add(item);
+                catalog.packs = clean.ToArray();
+                completed?.Invoke(catalog, null);
+            }
+        }
+
+        public void FetchPicturePackPreview(RemotePicturePackEntry entry, Action<Texture2D> completed)
+        {
+            if (entry == null || !IsGithubRawUrl(entry.manifestUrl))
+            {
+                completed?.Invoke(null);
+                return;
+            }
+            StartCoroutine(FetchPicturePackPreviewRoutine(entry, completed));
+        }
+
+        private IEnumerator FetchPicturePackPreviewRoutine(RemotePicturePackEntry entry, Action<Texture2D> completed)
+        {
+            PicturePackManifest manifest = null;
+            using (var request = UnityWebRequest.Get(entry.manifestUrl))
+            {
+                request.timeout = 20;
+                yield return request.SendWebRequest();
+                if (request.result == UnityWebRequest.Result.Success)
+                {
+                    try { manifest = JsonUtility.FromJson<PicturePackManifest>(request.downloadHandler.text); }
+                    catch (Exception e) { Debug.LogWarning("[PicPair] Invalid pack preview manifest: " + e.Message); }
+                }
+            }
+            if (manifest == null || manifest.id != entry.id || manifest.imageFiles == null || manifest.imageFiles.Length == 0)
+            {
+                completed?.Invoke(null);
+                yield break;
+            }
+
+            string image = manifest.previewImage;
+            bool listed = false;
+            if (Pictures.IsSafeAssetPath(image, "image"))
+                foreach (string candidate in manifest.imageFiles) if (string.Equals(candidate, image, StringComparison.Ordinal)) { listed = true; break; }
+            if (!listed) image = manifest.imageFiles[0];
+            if (!Pictures.IsSafeAssetPath(image, "image")) { completed?.Invoke(null); yield break; }
+            string url;
+            try { url = new Uri(new Uri(entry.manifestUrl), image.Replace('\\', '/')).AbsoluteUri; }
+            catch { completed?.Invoke(null); yield break; }
+            if (!IsGithubRawUrl(url)) { completed?.Invoke(null); yield break; }
+
+            using (var request = UnityWebRequestTexture.GetTexture(url))
+            {
+                request.timeout = 20;
+                yield return request.SendWebRequest();
+                if (request.result != UnityWebRequest.Result.Success)
+                {
+                    Debug.LogWarning("[PicPair] Could not load expansion pack preview: " + request.error);
+                    completed?.Invoke(null);
+                    yield break;
+                }
+                completed?.Invoke(DownloadHandlerTexture.GetContent(request));
+            }
+        }
+
+        public void DownloadPicturePack(RemotePicturePackEntry entry, Action<string> completed)
+        {
+            StartCoroutine(DownloadPicturePackRoutine(entry, completed));
+        }
+
+        private IEnumerator DownloadPicturePackRoutine(RemotePicturePackEntry entry, Action<string> completed)
+        {
+            if (entry == null || !Pictures.IsValidPackId(entry.id) || !IsGithubRawUrl(entry.manifestUrl))
+            {
+                completed?.Invoke(Loc.T("pack_invalid"));
+                yield break;
+            }
+
+            string manifestJson;
+            PicturePackManifest manifest;
+            using (var request = UnityWebRequest.Get(entry.manifestUrl))
+            {
+                request.timeout = 30;
+                yield return request.SendWebRequest();
+                if (request.result != UnityWebRequest.Result.Success) { completed?.Invoke(request.error); yield break; }
+                manifestJson = request.downloadHandler.text;
+            }
+            try { manifest = JsonUtility.FromJson<PicturePackManifest>(manifestJson); }
+            catch (Exception e) { completed?.Invoke(e.Message); yield break; }
+            if (manifest == null || manifest.id != entry.id || !Pictures.IsValidPackId(manifest.id) || manifest.imageFiles == null || manifest.imageFiles.Length < 2 || manifest.imageFiles.Length > 60)
+            {
+                completed?.Invoke(Loc.T("pack_invalid"));
+                yield break;
+            }
+
+            string temp = Path.Combine(Pictures.PacksFolder, "." + entry.id + "_download");
+            string final = Path.Combine(Pictures.PacksFolder, entry.id);
+            string backup = final + "_previous";
+            try
+            {
+                if (Directory.Exists(temp)) Directory.Delete(temp, true);
+                Directory.CreateDirectory(temp);
+            }
+            catch (Exception e) { completed?.Invoke(e.Message); yield break; }
+
+            var files = new List<string>();
+            foreach (string image in manifest.imageFiles)
+            {
+                if (!Pictures.IsSafeAssetPath(image, "image")) { Directory.Delete(temp, true); completed?.Invoke(Loc.T("pack_invalid")); yield break; }
+                if (!files.Contains(image)) files.Add(image);
+            }
+            if (!string.IsNullOrWhiteSpace(manifest.previewImage))
+            {
+                bool previewListed = false;
+                if (Pictures.IsSafeAssetPath(manifest.previewImage, "image"))
+                    foreach (string image in manifest.imageFiles) if (string.Equals(image, manifest.previewImage, StringComparison.Ordinal)) { previewListed = true; break; }
+                if (!previewListed) { Directory.Delete(temp, true); completed?.Invoke(Loc.T("pack_invalid")); yield break; }
+            }
+            if (manifest.audio != null)
+            {
+                foreach (string sound in new[] { manifest.audio.match, manifest.audio.mismatch, manifest.audio.select })
+                {
+                    if (string.IsNullOrWhiteSpace(sound)) continue;
+                    if (!Pictures.IsSafeAssetPath(sound, "audio")) { Directory.Delete(temp, true); completed?.Invoke(Loc.T("pack_invalid")); yield break; }
+                    if (!files.Contains(sound)) files.Add(sound);
+                }
+            }
+
+            foreach (string relative in files)
+            {
+                string url;
+                try { url = new Uri(new Uri(entry.manifestUrl), relative.Replace('\\', '/')).AbsoluteUri; }
+                catch (Exception e) { Directory.Delete(temp, true); completed?.Invoke(e.Message); yield break; }
+                if (!IsGithubRawUrl(url)) { Directory.Delete(temp, true); completed?.Invoke(Loc.T("pack_invalid")); yield break; }
+                byte[] bytes;
+                using (var request = UnityWebRequest.Get(url))
+                {
+                    request.timeout = 45;
+                    yield return request.SendWebRequest();
+                    if (request.result != UnityWebRequest.Result.Success)
+                    {
+                        Directory.Delete(temp, true);
+                        completed?.Invoke(request.error);
+                        yield break;
+                    }
+                    bytes = request.downloadHandler.data;
+                }
+                if (bytes == null || bytes.Length == 0 || bytes.Length > 20 * 1024 * 1024)
+                {
+                    Directory.Delete(temp, true);
+                    completed?.Invoke(Loc.T("pack_invalid"));
+                    yield break;
+                }
+                string local = Path.GetFullPath(Path.Combine(temp, relative.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar)));
+                if (!local.StartsWith(Path.GetFullPath(temp) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                {
+                    Directory.Delete(temp, true);
+                    completed?.Invoke(Loc.T("pack_invalid"));
+                    yield break;
+                }
+                Directory.CreateDirectory(Path.GetDirectoryName(local));
+                File.WriteAllBytes(local, bytes);
+            }
+            File.WriteAllText(Path.Combine(temp, "pack.json"), manifestJson);
+
+            try
+            {
+                if (Directory.Exists(backup)) Directory.Delete(backup, true);
+                if (Directory.Exists(final)) Directory.Move(final, backup);
+                Directory.Move(temp, final);
+                Pictures.LoadInstalledPacks();
+                if (!Pictures.HasInstalledPack(entry.id)) throw new InvalidDataException("Pack has no readable pictures.");
+                if (Directory.Exists(backup)) Directory.Delete(backup, true);
+                completed?.Invoke(null);
+            }
+            catch (Exception e)
+            {
+                if (Directory.Exists(final)) Directory.Delete(final, true);
+                if (Directory.Exists(backup)) Directory.Move(backup, final);
+                Pictures.LoadInstalledPacks();
+                if (Directory.Exists(temp)) Directory.Delete(temp, true);
+                completed?.Invoke(e.Message);
+            }
+        }
+
+        private static bool IsGithubRawUrl(string url)
+        {
+            return Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps &&
+                string.Equals(uri.Host, "raw.githubusercontent.com", StringComparison.OrdinalIgnoreCase);
+        }
+
         public void OpenLevel(GameMode mode, int level)
         {
             LeaderboardDialog.LastMode = mode;
@@ -568,9 +806,9 @@ namespace PicPair.UI
 
         private void OnApplicationPause(bool paused)
         {
-            if (paused && !touring) { SaveSystem.Save(); if (Game != null) Game.AutoPause(); if (Match3 != null) Match3.AutoPause(); if (Blocks != null) Blocks.AutoPause(); }
+            if (paused && !touring) { if (Game != null) Game.SaveCheckpoint(); SaveSystem.Save(); if (Game != null) Game.AutoPause(); if (Match3 != null) Match3.AutoPause(); if (Blocks != null) Blocks.AutoPause(); }
         }
 
-        private void OnApplicationQuit() => SaveSystem.Save();
+        private void OnApplicationQuit() { if (Game != null) Game.SaveCheckpoint(); SaveSystem.Save(); }
     }
 }

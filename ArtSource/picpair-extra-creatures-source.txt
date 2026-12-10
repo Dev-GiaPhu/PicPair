@@ -1,0 +1,10 @@
+PicPair extra creature pack
+
+20 original creatures generated in the same soft 3D toy style as the original PicPair animals, then separated into 256x256 transparent PNG sprites.
+
+Sprites, in order: penguin, raccoon, sloth, elephant, giraffe, squirrel, rabbit, deer, dog, cat, duckling, parrot, whale, shark, crocodile, beaver, alpaca, bee, peacock, starfish.
+
+Source sheet: Codex generated image exec-c27494e5-4f43-4160-b474-0e63529762b1.png
+Processing: generate2dsprite creature single, 4 columns x 5 rows, strict QC with visually-reviewed source-cell edge allowance for the alpaca ears; transparent export and edge cleanup.
+
+Destination: Assets/PicPair/Resources/PicPair/Sprites/creatures/extra/

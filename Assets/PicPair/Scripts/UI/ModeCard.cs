@@ -76,8 +76,8 @@ namespace PicPair.UI
             card.descRt = desc.rectTransform;
 
             // Big PLAY button
-            var play = UIKit.Button(visual, style, "play", "play", new Vector2(230, 90), () => SetPickerDialog.Open(mode), 46);
-            ((RectTransform)play.transform).Place(new Vector2(0, 0), new Vector2(28, 24), new Vector2(230, 90), new Vector2(0, 0));
+            var play = UIKit.Button(visual, style, "play", "play", new Vector2(230, 90), () => App.I.RequestPlayMode(mode), 46);
+            ((RectTransform)play.transform).Place(new Vector2(0, 0), new Vector2(44, 34), new Vector2(230, 90), new Vector2(0, 0));
             var playRt = play.transform;
             card.playRt = (RectTransform)playRt;
             Tween.Run(playRt, "breathe", 100000f, Ease.Linear, p =>
@@ -90,11 +90,11 @@ namespace PicPair.UI
             var levels = block
                 ? UIKit.IconButton(visual, "white", "trophy", 84, () => { LeaderboardDialog.LastMode = GameMode.Block; Dialog.Create<LeaderboardDialog>(); })
                 : UIKit.IconButton(visual, "white", "star", 84, () => App.I.ShowLevels(mode));
-            ((RectTransform)levels.transform).Place(new Vector2(1, 1), new Vector2(-20, -18), new Vector2(84, 88), new Vector2(1, 1));
+            ((RectTransform)levels.transform).Place(new Vector2(1, 1), new Vector2(-34, -30), new Vector2(84, 88), new Vector2(1, 1));
 
             var btn = root.gameObject.AddComponent<PicButton>();
             btn.Visual = visual;
-            btn.OnClick = () => SetPickerDialog.Open(mode);
+            btn.OnClick = () => App.I.RequestPlayMode(mode);
             card.rootRt = root;
             card.Refresh();
             return card;

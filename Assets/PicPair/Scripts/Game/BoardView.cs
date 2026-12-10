@@ -62,9 +62,9 @@ namespace PicPair.Game
             for (int i = 0; i < pictures.Length; i++) burstColors[i] = AverageColor(pictures[i]);
 
             var area = Rt.rect.size;
-            cellW = Mathf.Min(area.x / (board.Cols + 0.9f), area.y / ((board.Rows + 0.9f) * 1.08f));
+            cellW = Mathf.Min(area.x / (board.Cols + 0.65f), area.y / ((board.Rows + 0.65f) * 1.08f));
             cellH = cellW * 1.08f;
-            tileScale = cellW * 0.97f / TileView.FaceW;
+            tileScale = cellW * 0.99f / TileView.FaceW;
 
             int order = 0;
             for (int r = 1; r <= board.Rows; r++)
@@ -148,7 +148,7 @@ namespace PicPair.Game
             selected = null;
             first.ErrorShake();
             t.ErrorShake();
-            AudioFx.Play(Sfx.Error);
+            AudioFx.PlayForSelectedPack(Sfx.OhNo);
             Haptics.Error();
             Mismatched?.Invoke();
         }
@@ -157,7 +157,7 @@ namespace PicPair.Game
         {
             selected = t;
             t.SetSelected(true);
-            AudioFx.Play(Sfx.Select, 1f + UnityEngine.Random.Range(-0.05f, 0.05f));
+            AudioFx.PlayForSelectedPack(Sfx.Select, 1f + UnityEngine.Random.Range(-0.05f, 0.05f));
         }
 
         private void DoMatch(MatchResult result, TileView a, TileView b)

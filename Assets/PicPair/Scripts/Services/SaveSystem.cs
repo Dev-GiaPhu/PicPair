@@ -15,6 +15,18 @@ namespace PicPair.Services
         public long ticks;
     }
 
+    /// <summary>Serializable checkpoint for an unfinished classic pair-connect level.</summary>
+    [Serializable]
+    public sealed class PairRunSave
+    {
+        public int level, score, mismatches, hints, shuffles, freezes, seed, rows, cols, shift;
+        public bool revived;
+        public float timeLeft, timeTotal, freezeLeft;
+        public string photoSet;
+        public int[] tiles;
+        public bool[] frozen;
+    }
+
     /// <summary>Levels, stars and best scores of one game mode.</summary>
     [Serializable]
     public sealed class ModeProgress
@@ -45,11 +57,12 @@ namespace PicPair.Services
         public bool music = true;
         public bool haptics = true;
         public int language = -1;
-        /// <summary>Id of the photo set used for tiles; "" = animals only; "?" = not decided yet (older saves).</summary>
+        /// <summary>Picture selection: "" = original animals, builtin IDs = built-in packs, otherwise a player photo set; "?" = undecided older save.</summary>
         public string photoSet = "?";
         public string theme = "soft";
         public List<RunRecord> records = new List<RunRecord>();
         public List<int> seenTips = new List<int>();
+        public PairRunSave activePairRun;
 
         // Version 1 fields, read once and moved into "pair".
         public int unlocked = 1;
@@ -175,6 +188,12 @@ namespace PicPair.Services
         {
             var d = Data;
             Data = new SaveData { sound = d.sound, music = d.music, haptics = d.haptics, language = d.language, photoSet = d.photoSet, theme = d.theme };
+            Save();
+        }
+
+        public static void ClearPairRun()
+        {
+            Data.activePairRun = null;
             Save();
         }
     }
