@@ -43,6 +43,7 @@ namespace PicPair.EditorTools
             Ensure(true);
             PrebuildCommand.GenerateAll();
             var target = BuildTarget.Android;
+            CompileDllCommand.CompileDll(target, false);
             if (Directory.Exists(HotDir)) Directory.Delete(HotDir, true);
             Directory.CreateDirectory(HotDir + "/aot");
             string hot = SettingsUtil.GetHotUpdateDllsOutputDirByTarget(target);
