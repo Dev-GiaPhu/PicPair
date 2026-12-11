@@ -205,6 +205,7 @@ namespace PicPair.EditorTools
         {
             int code = ReleaseCode;
             PlayerSettings.Android.bundleVersionCode = code;
+            PlayerSettings.iOS.buildNumber = code.ToString();
             PlayerSettings.bundleVersion = VersionName(code);
         }
 
