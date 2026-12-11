@@ -15,8 +15,9 @@ BRANCH=$(git rev-parse --abbrev-ref HEAD)
 NOTES_VI=$(sed -n '1p' Release/notes.txt 2>/dev/null | tr -d '\r' | tr -d '"' | tr -d '\\' || true)
 NOTES_EN=$(sed -n '2p' Release/notes.txt 2>/dev/null | tr -d '\r' | tr -d '"' | tr -d '\\' || true)
 BODY="PicPair $TAG | Android | version 1.$CODE | $NOTES_VI | $NOTES_EN"
+PAYLOAD=$(TAG="$TAG" BRANCH="$BRANCH" BODY="$BODY" python3 -c 'import json,os; print(json.dumps({"tag_name":os.environ["TAG"],"target_commitish":os.environ["BRANCH"],"name":"PicPair "+os.environ["TAG"]+" (Android)","body":os.environ["BODY"],"make_latest":"true"}))')
 RESP=$(curl -sS "${AUTH[@]}" -X POST "$API/releases" \
-  -d "{\"tag_name\":\"$TAG\",\"target_commitish\":\"$BRANCH\",\"name\":\"PicPair $TAG (Android)\",\"body\":\"$BODY\",\"make_latest\":\"true\"}")
+  -d "$PAYLOAD")
 ID=$(printf '%s' "$RESP" | sed -n 's/^  "id": \([0-9]*\),$/\1/p' | head -n 1)
 [ -n "$ID" ] || { echo "Could not create the release:"; echo "$RESP"; exit 1; }
 UP=https://uploads.github.com/repos/$REPO/releases/$ID/assets
