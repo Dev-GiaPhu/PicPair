@@ -12,9 +12,11 @@ TOKEN=${GITHUB_TOKEN:-$(printf 'protocol=https\nhost=github.com\n\n' | git crede
 API=https://api.github.com/repos/$REPO
 AUTH=(-H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json")
 BRANCH=$(git rev-parse --abbrev-ref HEAD)
-NOTES=$(head -n 1 Release/notes.txt 2>/dev/null | tr -d '\r' | tr -d '"' | tr -d '\\' || true)
+NOTES_VI=$(sed -n '1p' Release/notes.txt 2>/dev/null | tr -d '\r' | tr -d '"' | tr -d '\\' || true)
+NOTES_EN=$(sed -n '2p' Release/notes.txt 2>/dev/null | tr -d '\r' | tr -d '"' | tr -d '\\' || true)
+BODY="PicPair $TAG | Android | version $CODE\n\n## Cập nhật\n$NOTES_VI\n\n## What's new\n$NOTES_EN"
 RESP=$(curl -sS "${AUTH[@]}" -X POST "$API/releases" \
-  -d "{\"tag_name\":\"$TAG\",\"target_commitish\":\"$BRANCH\",\"name\":\"PicPair $TAG\",\"body\":\"$NOTES\",\"make_latest\":\"true\"}")
+  -d "{\"tag_name\":\"$TAG\",\"target_commitish\":\"$BRANCH\",\"name\":\"PicPair $TAG (Android)\",\"body\":\"$BODY\",\"make_latest\":\"true\"}")
 ID=$(printf '%s' "$RESP" | sed -n 's/^  "id": \([0-9]*\),$/\1/p' | head -n 1)
 [ -n "$ID" ] || { echo "Could not create the release:"; echo "$RESP"; exit 1; }
 UP=https://uploads.github.com/repos/$REPO/releases/$ID/assets
