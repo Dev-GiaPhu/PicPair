@@ -9,16 +9,18 @@ namespace PicPair.Tests
     {
         private static PairRunSave MakeSave()
         {
+            var spec = LevelSpec.For(1, 60);
+            var tileCount = spec.Rows * spec.Cols;
             var save = new PairRunSave
             {
                 level = 1,
-                rows = 6,
-                cols = 10,
+                rows = spec.Rows,
+                cols = spec.Cols,
                 shift = (int)ShiftMode.None,
                 timeLeft = 120f,
                 timeTotal = 300f,
-                tiles = new int[60],
-                frozen = new bool[60]
+                tiles = new int[tileCount],
+                frozen = new bool[tileCount]
             };
             for (int i = 0; i < save.tiles.Length; i++) save.tiles[i] = Board.Empty;
             save.tiles[0] = 0;
