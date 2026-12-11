@@ -1,9 +1,6 @@
 name: Build iOS
 on:
   workflow_dispatch:
-  push:
-    tags:
-      - 'v*'
 jobs:
   export:
     runs-on: ubuntu-latest
