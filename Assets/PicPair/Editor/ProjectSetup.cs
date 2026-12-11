@@ -131,6 +131,9 @@ namespace PicPair.EditorTools
         public static void BuildWindows()
         {
             ApplyVersion();
+            // Ship a self-contained Windows player with the game assemblies compiled in.
+            // This project setting can be left on IL2CPP by an Android build session.
+            PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
             HotUpdateBuild.Ensure(false); // Windows (Mono) keeps the game code compiled in
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
