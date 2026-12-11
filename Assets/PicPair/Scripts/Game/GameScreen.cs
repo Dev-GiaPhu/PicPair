@@ -23,7 +23,7 @@ namespace PicPair.Game
         private RectTransform ruleIcons;
         private Image timerFill, timerIcon;
         private RectTransform timerFillRt, timerRoot;
-        private float timerMaxWidth;
+        private float timerMaxHeight;
         private PowerCard hintCard, shuffleCard, freezeCard;
 
         private LevelSpec spec;
@@ -53,26 +53,23 @@ namespace PicPair.Game
             levelText.rectTransform.Stretch(10, 10, 0, 6);
             levelText.textWrappingMode = TextWrappingModes.NoWrap;
 
-            // Timer
-            timerRoot = UIKit.Rect("Timer", top);
-            timerRoot.anchorMin = new Vector2(0, 0.5f);
-            timerRoot.anchorMax = new Vector2(1, 0.5f);
-            timerRoot.offsetMin = new Vector2(550, -35);
-            timerRoot.offsetMax = new Vector2(-380, 35);
+            // Vertical timer beside the board. Keep it in the open gutter before the power-ups.
+            timerRoot = UIKit.Rect("Timer", Root);
+            timerRoot.Place(new Vector2(1, 0.5f), new Vector2(-290, -60), new Vector2(72, 620), new Vector2(1, 0.5f));
             var tbg = UIKit.Img(timerRoot, Art.Ui("bar_bg"), "BG", true);
             tbg.rectTransform.Stretch(0, 0, -6, -6);
             timerFill = UIKit.Img(timerRoot, Art.Ui("bar_fill"), "Fill", true, UIKit.Mint);
             timerFillRt = timerFill.rectTransform;
-            timerFillRt.anchorMin = new Vector2(0, 0.5f);
-            timerFillRt.anchorMax = new Vector2(0, 0.5f);
-            timerFillRt.pivot = new Vector2(0, 0.5f);
-            timerFillRt.anchoredPosition = new Vector2(12, 0);
-            timerMaxWidth = 736;
-            timerFillRt.sizeDelta = new Vector2(timerMaxWidth, 46);
+            timerFillRt.anchorMin = new Vector2(0.5f, 0);
+            timerFillRt.anchorMax = new Vector2(0.5f, 0);
+            timerFillRt.pivot = new Vector2(0.5f, 0);
+            timerFillRt.anchoredPosition = new Vector2(0, 12);
+            timerMaxHeight = 500;
+            timerFillRt.sizeDelta = new Vector2(42, timerMaxHeight);
             var clockBg = UIKit.Img(timerRoot, Art.Ui("circle"), "ClockBg", false, Art.Theme.Hud);
-            clockBg.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(-30, 0), new Vector2(110, 110));
+            clockBg.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -36), new Vector2(78, 78));
             timerIcon = UIKit.Img(clockBg.transform, Art.Icon("clock"), "Clock");
-            timerIcon.rectTransform.Stretch(18, 18, 16, 20);
+            timerIcon.rectTransform.Stretch(16, 16, 14, 18);
 
             // Score
             var scorePill = UIKit.Img(top, Art.Ui("pill_dark"), "ScorePill", true).rectTransform;
@@ -106,7 +103,7 @@ namespace PicPair.Game
             boardArea.anchorMin = Vector2.zero;
             boardArea.anchorMax = Vector2.one;
             boardArea.offsetMin = new Vector2(235, 12);
-            boardArea.offsetMax = new Vector2(-215, -160);
+            boardArea.offsetMax = new Vector2(-215, -130);
             board = BoardView.Create(boardArea);
             board.Matched += OnMatched;
             board.Mismatched += () =>
@@ -534,8 +531,8 @@ namespace PicPair.Game
             }
 
             float frac = Mathf.Clamp01(timeLeft / Mathf.Max(1, timeTotal));
-            timerMaxWidth = timerRoot.rect.width - 24;
-            timerFillRt.sizeDelta = new Vector2(Mathf.Max(46, timerMaxWidth * frac), 46);
+            timerMaxHeight = Mathf.Max(1, timerRoot.rect.height - 120);
+            timerFillRt.sizeDelta = new Vector2(42, timerMaxHeight * frac);
             Color c = freezeLeft > 0 ? UIKit.Sky : frac > 0.5f ? UIKit.Mint : frac > 0.25f ? UIKit.Gold : UIKit.Coral;
             timerFill.color = Color.Lerp(timerFill.color, c, dt * 6f);
             timerIcon.sprite = Art.Icon(freezeLeft > 0 ? "freeze" : "clock");

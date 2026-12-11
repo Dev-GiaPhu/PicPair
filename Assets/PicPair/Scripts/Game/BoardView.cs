@@ -64,7 +64,7 @@ namespace PicPair.Game
             var area = Rt.rect.size;
             cellW = Mathf.Min(area.x / (board.Cols + 0.65f), area.y / ((board.Rows + 0.65f) * 1.08f));
             cellH = cellW * 1.08f;
-            tileScale = cellW * 0.99f / TileView.FaceW;
+            tileScale = cellW * 1.02f / TileView.FaceW;
 
             int order = 0;
             for (int r = 1; r <= board.Rows; r++)
