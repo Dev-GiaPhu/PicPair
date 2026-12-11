@@ -4,6 +4,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.TextCore.LowLevel;
+using UnityEditor.iOS.Xcode;
 
 namespace PicPair.EditorTools
 {
@@ -182,8 +183,31 @@ namespace PicPair.EditorTools
                 target = BuildTarget.iOS,
                 options = BuildOptions.None
             });
+            if (report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded)
+                ConfigureIOSNativeGallery(output);
             Debug.Log("[PicPair] iOS build: " + report.summary.result + " -> " + output);
             if (Application.isBatchMode && report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
+        }
+
+        private static void ConfigureIOSNativeGallery(string output)
+        {
+            string projectPath = PBXProject.GetPBXProjectPath(output);
+            var project = new PBXProject();
+            project.ReadFromFile(projectPath);
+            string frameworkTarget = project.GetUnityFrameworkTargetGuid();
+            project.AddFrameworkToProject(frameworkTarget, "PhotosUI.framework", true);
+            project.AddFrameworkToProject(frameworkTarget, "Photos.framework", false);
+            project.AddFrameworkToProject(frameworkTarget, "MobileCoreServices.framework", false);
+            project.AddFrameworkToProject(frameworkTarget, "ImageIO.framework", false);
+            System.IO.File.WriteAllText(projectPath, project.WriteToString());
+
+            string plistPath = System.IO.Path.Combine(output, "Info.plist");
+            var plist = new PlistDocument();
+            plist.ReadFromFile(plistPath);
+            plist.root.SetString("NSPhotoLibraryUsageDescription", "The app requires access to Photos to interact with it.");
+            plist.root.SetString("NSPhotoLibraryAddUsageDescription", "The app requires access to Photos to save media to it.");
+            plist.root.SetBoolean("PHPhotoLibraryPreventAutomaticLimitedAccessAlert", true);
+            plist.WriteToFile(plistPath);
         }
 
         // ---- Releases (updates in the game, see Boot/Boot.cs) ----
