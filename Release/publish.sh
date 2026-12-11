@@ -14,7 +14,7 @@ AUTH=(-H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json"
 BRANCH=$(git rev-parse --abbrev-ref HEAD)
 NOTES_VI=$(sed -n '1p' Release/notes.txt 2>/dev/null | tr -d '\r' | tr -d '"' | tr -d '\\' || true)
 NOTES_EN=$(sed -n '2p' Release/notes.txt 2>/dev/null | tr -d '\r' | tr -d '"' | tr -d '\\' || true)
-BODY="PicPair $TAG | Android | version $CODE\n\n## Cập nhật\n$NOTES_VI\n\n## What's new\n$NOTES_EN"
+BODY="PicPair $TAG | Android | version 1.$CODE | $NOTES_VI | $NOTES_EN"
 RESP=$(curl -sS "${AUTH[@]}" -X POST "$API/releases" \
   -d "{\"tag_name\":\"$TAG\",\"target_commitish\":\"$BRANCH\",\"name\":\"PicPair $TAG (Android)\",\"body\":\"$BODY\",\"make_latest\":\"true\"}")
 ID=$(printf '%s' "$RESP" | sed -n 's/^  "id": \([0-9]*\),$/\1/p' | head -n 1)
