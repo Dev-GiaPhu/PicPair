@@ -51,7 +51,7 @@ namespace PicPair.Game
             Model = null;
         }
 
-        public void Build(Board board, Sprite[] typePictures, bool[] typeIsPhoto, int seed)
+        public void Build(Board board, Sprite[] typePictures, bool[] typeIsPhoto, int seed, bool animateTiles = true)
         {
             Clear();
             Model = board;
@@ -62,9 +62,19 @@ namespace PicPair.Game
             for (int i = 0; i < pictures.Length; i++) burstColors[i] = AverageColor(pictures[i]);
 
             var area = Rt.rect.size;
-            cellW = Mathf.Min(area.x / (board.Cols + 0.65f), area.y / ((board.Rows + 0.65f) * 1.08f));
-            cellH = cellW * 1.08f;
-            tileScale = cellW * 1.02f / TileView.FaceW;
+            // Fit the actual tile bounds (including the shadow frame) to the
+            // editor-adjustable board viewport. This makes the 9x16 grid use the
+            // available area instead of leaving large, unexplained margins.
+            const float rowPitch = 1.08f;
+            float tileScalePerCell = 1.02f / TileView.FaceW;
+            float tileWidthPerCell = TileView.SpriteW * tileScalePerCell;
+            float tileHeightPerCell = TileView.SpriteH * tileScalePerCell;
+            float widthFootprint = Mathf.Max(1, board.Cols - 1) + tileWidthPerCell;
+            float heightFootprint = Mathf.Max(1, board.Rows - 1) * rowPitch + tileHeightPerCell;
+            float fitCell = Mathf.Min(area.x / widthFootprint, area.y / heightFootprint);
+            cellW = fitCell;
+            cellH = fitCell * rowPitch;
+            tileScale = fitCell * tileScalePerCell;
 
             int order = 0;
             for (int r = 1; r <= board.Rows; r++)
@@ -78,7 +88,18 @@ namespace PicPair.Game
                     t.Setup(cell, v, stone, board.IsFrozen(cell), stone ? null : pictures[v % pictures.Length], !stone && isPhoto[v % isPhoto.Length]);
                     t.Rt.anchoredPosition = TilePos(cell);
                     t.Clicked = OnTileClicked;
-                    t.Appear(0.15f + (r + c) * 0.025f);
+                    if (animateTiles)
+                    {
+                        t.Appear(0.15f + (r + c) * 0.025f);
+                    }
+                    else
+                    {
+                        // Editor layout snapshots use the real TileView hierarchy,
+                        // but settle immediately without creating the runtime Tween host.
+                        t.Visual.anchoredPosition = Vector2.zero;
+                        t.Visual.localEulerAngles = Vector3.zero;
+                        t.Visual.localScale = Vector3.one;
+                    }
                     tiles[cell] = t;
                     order++;
                 }

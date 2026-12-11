@@ -13,6 +13,7 @@ namespace PicPair.EditorTools
     {
         private const string FontDir = "Assets/PicPair/Resources/PicPair/Fonts/";
         private const string ScenePath = "Assets/PicPair/Scenes/Main.unity";
+        private const string WindowsLogoPath = "Assets/PicPair/Resources/PicPair/Sprites/icons/picpair_logo_turtle_square_v1.png";
 
         [MenuItem("PicPair/Setup/1. Import TMP Essentials")]
         public static void ImportTmp()
@@ -124,14 +125,20 @@ namespace PicPair.EditorTools
             PlayerSettings.resizableWindow = true;
             PlayerSettings.runInBackground = false;
 
-            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/PicPair/Resources/PicPair/Sprites/creatures/c00_emberpup.png");
-            if (icon != null) PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
+            ApplyWindowsIcon();
+        }
+
+        private static void ApplyWindowsIcon()
+        {
+            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(WindowsLogoPath);
+            if (icon != null) PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Standalone, new[] { icon }, IconKind.Any);
         }
 
         [MenuItem("PicPair/Build/Windows")]
         public static void BuildWindows()
         {
             ApplyVersion();
+            ApplyWindowsIcon();
             // Ship a self-contained Windows player with the game assemblies compiled in.
             // This project setting can be left on IL2CPP by an Android build session.
             PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);

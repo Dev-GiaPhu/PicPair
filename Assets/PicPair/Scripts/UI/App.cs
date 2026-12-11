@@ -40,7 +40,22 @@ namespace PicPair.UI
 
         private ScreenBase current;
         private readonly List<Dialog> dialogs = new List<Dialog>();
+        private readonly Dictionary<string, List<Action<string>>> picturePackDownloads = new Dictionary<string, List<Action<string>>>(StringComparer.OrdinalIgnoreCase);
         private RawImage bgPattern;
+
+        public event Action<string> PicturePackDownloadStateChanged;
+        public bool IsPicturePackDownloading(string id) => !string.IsNullOrEmpty(id) && picturePackDownloads.ContainsKey(id);
+
+        private void NotifyPicturePackDownloadStateChanged(string id)
+        {
+            var listeners = PicturePackDownloadStateChanged;
+            if (listeners == null) return;
+            foreach (Action<string> listener in listeners.GetInvocationList())
+            {
+                try { listener(id); }
+                catch (Exception e) { Debug.LogException(e); }
+            }
+        }
 
         /// <summary>Called by PicPair.Boot once the game code is loaded.</summary>
         public static void Boot()
@@ -88,16 +103,7 @@ namespace PicPair.UI
         }
 
         private GameObject canvasGo;
-        private CanvasScaler scaler;
-        private const float MinUiWidth = 1440f, UiHeight = 1080f;
         private const int MinWindowW = 1024, MinWindowH = 600;
-
-        private void UpdateScale()
-        {
-            if (scaler == null || Screen.width <= 0 || Screen.height <= 0) return;
-            float k = Mathf.Min(Screen.height / UiHeight, Screen.width / MinUiWidth);
-            if (!Mathf.Approximately(scaler.scaleFactor, k)) scaler.scaleFactor = k;
-        }
 
         /// <summary>Desktop: a window dragged smaller than 1024x600 snaps back, so nothing gets cramped.</summary>
         private void KeepMinimumWindow()
@@ -429,9 +435,16 @@ namespace PicPair.UI
             canvas.pixelPerfect = false;
             // Scale so the layout always has at least 1080 units of height and 1440 of width (4:3): wide
             // screens get extra width, narrow windows shrink the whole UI instead of cutting it off.
-            scaler = go.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
-            UpdateScale();
+            var scaler = go.AddComponent<CanvasScaler>();
+            var layout = PicPair.Game.GameUILayoutProfile.Load();
+            if (layout != null) layout.Configure(scaler);
+            else
+            {
+                scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                scaler.referenceResolution = new Vector2(1920, 1080);
+                scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+                scaler.matchWidthOrHeight = 0.5f;
+            }
             go.AddComponent<GraphicRaycaster>();
             CanvasRect = (RectTransform)go.transform;
 
@@ -469,7 +482,6 @@ namespace PicPair.UI
 
         private void Update()
         {
-            UpdateScale();
             KeepMinimumWindow();
             if (bgPattern != null && bgPattern.texture != null)
             {
@@ -511,6 +523,7 @@ namespace PicPair.UI
         public void ResumePairRun()
         {
             if (SaveSystem.Data.activePairRun == null) return;
+            CloseAllDialogs();
             LeaderboardDialog.LastMode = GameMode.Pair;
             Show(Game);
             Game.ResumeSavedRun();
@@ -609,10 +622,49 @@ namespace PicPair.UI
 
         public void DownloadPicturePack(RemotePicturePackEntry entry, Action<string> completed)
         {
-            StartCoroutine(DownloadPicturePackRoutine(entry, completed));
+            if (entry == null || !Pictures.IsValidPackId(entry.id) || !IsGithubRawUrl(entry.manifestUrl))
+            {
+                completed?.Invoke(Loc.T("pack_invalid"));
+                return;
+            }
+            if (Pictures.HasInstalledPack(entry.id))
+            {
+                completed?.Invoke(null);
+                return;
+            }
+            if (picturePackDownloads.TryGetValue(entry.id, out var waiting))
+            {
+                if (completed != null) waiting.Add(completed);
+                return;
+            }
+
+            var callbacks = new List<Action<string>>();
+            if (completed != null) callbacks.Add(completed);
+            picturePackDownloads[entry.id] = callbacks;
+            NotifyPicturePackDownloadStateChanged(entry.id);
+            StartCoroutine(DownloadPicturePackManagedRoutine(entry));
         }
 
-        private IEnumerator DownloadPicturePackRoutine(RemotePicturePackEntry entry, Action<string> completed)
+        private IEnumerator DownloadPicturePackManagedRoutine(RemotePicturePackEntry entry)
+        {
+            string error = null;
+            bool finished = false;
+            yield return DownloadPicturePackCore(entry, result => { error = result; finished = true; });
+            if (!finished) error = Loc.T("pack_download_error");
+
+            if (picturePackDownloads.TryGetValue(entry.id, out var callbacks))
+            {
+                picturePackDownloads.Remove(entry.id);
+                NotifyPicturePackDownloadStateChanged(entry.id);
+                foreach (var callback in callbacks.ToArray())
+                {
+                    try { callback?.Invoke(error); }
+                    catch (Exception e) { Debug.LogException(e); }
+                }
+            }
+        }
+
+        private IEnumerator DownloadPicturePackCore(RemotePicturePackEntry entry, Action<string> completed)
         {
             if (entry == null || !Pictures.IsValidPackId(entry.id) || !IsGithubRawUrl(entry.manifestUrl))
             {
@@ -650,7 +702,7 @@ namespace PicPair.UI
             var files = new List<string>();
             foreach (string image in manifest.imageFiles)
             {
-                if (!Pictures.IsSafeAssetPath(image, "image")) { Directory.Delete(temp, true); completed?.Invoke(Loc.T("pack_invalid")); yield break; }
+                if (!Pictures.IsSafeAssetPath(image, "image")) { TryDeletePackDirectory(temp); completed?.Invoke(Loc.T("pack_invalid")); yield break; }
                 if (!files.Contains(image)) files.Add(image);
             }
             if (!string.IsNullOrWhiteSpace(manifest.previewImage))
@@ -658,14 +710,14 @@ namespace PicPair.UI
                 bool previewListed = false;
                 if (Pictures.IsSafeAssetPath(manifest.previewImage, "image"))
                     foreach (string image in manifest.imageFiles) if (string.Equals(image, manifest.previewImage, StringComparison.Ordinal)) { previewListed = true; break; }
-                if (!previewListed) { Directory.Delete(temp, true); completed?.Invoke(Loc.T("pack_invalid")); yield break; }
+                if (!previewListed) { TryDeletePackDirectory(temp); completed?.Invoke(Loc.T("pack_invalid")); yield break; }
             }
             if (manifest.audio != null)
             {
                 foreach (string sound in new[] { manifest.audio.match, manifest.audio.mismatch, manifest.audio.select })
                 {
                     if (string.IsNullOrWhiteSpace(sound)) continue;
-                    if (!Pictures.IsSafeAssetPath(sound, "audio")) { Directory.Delete(temp, true); completed?.Invoke(Loc.T("pack_invalid")); yield break; }
+                    if (!Pictures.IsSafeAssetPath(sound, "audio")) { TryDeletePackDirectory(temp); completed?.Invoke(Loc.T("pack_invalid")); yield break; }
                     if (!files.Contains(sound)) files.Add(sound);
                 }
             }
@@ -674,8 +726,8 @@ namespace PicPair.UI
             {
                 string url;
                 try { url = new Uri(new Uri(entry.manifestUrl), relative.Replace('\\', '/')).AbsoluteUri; }
-                catch (Exception e) { Directory.Delete(temp, true); completed?.Invoke(e.Message); yield break; }
-                if (!IsGithubRawUrl(url)) { Directory.Delete(temp, true); completed?.Invoke(Loc.T("pack_invalid")); yield break; }
+                catch (Exception e) { TryDeletePackDirectory(temp); completed?.Invoke(e.Message); yield break; }
+                if (!IsGithubRawUrl(url)) { TryDeletePackDirectory(temp); completed?.Invoke(Loc.T("pack_invalid")); yield break; }
                 byte[] bytes;
                 using (var request = UnityWebRequest.Get(url))
                 {
@@ -683,7 +735,7 @@ namespace PicPair.UI
                     yield return request.SendWebRequest();
                     if (request.result != UnityWebRequest.Result.Success)
                     {
-                        Directory.Delete(temp, true);
+                        TryDeletePackDirectory(temp);
                         completed?.Invoke(request.error);
                         yield break;
                     }
@@ -691,14 +743,14 @@ namespace PicPair.UI
                 }
                 if (bytes == null || bytes.Length == 0 || bytes.Length > 20 * 1024 * 1024)
                 {
-                    Directory.Delete(temp, true);
+                    TryDeletePackDirectory(temp);
                     completed?.Invoke(Loc.T("pack_invalid"));
                     yield break;
                 }
                 string local = Path.GetFullPath(Path.Combine(temp, relative.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar)));
                 if (!local.StartsWith(Path.GetFullPath(temp) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                 {
-                    Directory.Delete(temp, true);
+                    TryDeletePackDirectory(temp);
                     completed?.Invoke(Loc.T("pack_invalid"));
                     yield break;
                 }
@@ -714,17 +766,28 @@ namespace PicPair.UI
                 Directory.Move(temp, final);
                 Pictures.LoadInstalledPacks();
                 if (!Pictures.HasInstalledPack(entry.id)) throw new InvalidDataException("Pack has no readable pictures.");
-                if (Directory.Exists(backup)) Directory.Delete(backup, true);
+                TryDeletePackDirectory(backup);
                 completed?.Invoke(null);
             }
             catch (Exception e)
             {
-                if (Directory.Exists(final)) Directory.Delete(final, true);
-                if (Directory.Exists(backup)) Directory.Move(backup, final);
-                Pictures.LoadInstalledPacks();
-                if (Directory.Exists(temp)) Directory.Delete(temp, true);
+                try
+                {
+                    if (Directory.Exists(final)) Directory.Delete(final, true);
+                    if (Directory.Exists(backup) && !Directory.Exists(final)) Directory.Move(backup, final);
+                }
+                catch (Exception restoreError) { Debug.LogException(restoreError); }
+                try { Pictures.LoadInstalledPacks(); }
+                catch (Exception reloadError) { Debug.LogException(reloadError); }
+                TryDeletePackDirectory(temp);
                 completed?.Invoke(e.Message);
             }
+        }
+
+        private static void TryDeletePackDirectory(string path)
+        {
+            try { if (Directory.Exists(path)) Directory.Delete(path, true); }
+            catch (Exception e) { Debug.LogWarning("[PicPair] Could not clean up pack folder " + path + ": " + e.Message); }
         }
 
         private static bool IsGithubRawUrl(string url)

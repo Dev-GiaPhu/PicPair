@@ -3,6 +3,7 @@
     "rootNamespace": "PicPair.Tests",
     "references": [
         "PicPair.Core",
+        "PicPair",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

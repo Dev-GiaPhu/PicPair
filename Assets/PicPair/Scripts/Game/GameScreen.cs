@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Collections.Generic;
 using System.Threading.Tasks;
 using PicPair.Core;
 using PicPair.Images;
@@ -19,11 +18,12 @@ namespace PicPair.Game
 
         private BoardView board;
         private RectTransform boardArea;
-        private TextMeshProUGUI levelText, scoreText, comboText, loadingText, ruleText;
+        private TextMeshProUGUI levelText, scoreText, comboText, loadingText, ruleTitleText, ruleText, timerText;
         private RectTransform ruleIcons;
         private Image timerFill, timerIcon;
         private RectTransform timerFillRt, timerRoot;
-        private float timerMaxHeight;
+        private float timerMaxHeight, timerFillWidth = 50f, timerFillBottomInset = 40f, timerFillTopInset;
+        private GameUILayoutProfile layoutProfile;
         private PowerCard hintCard, shuffleCard, freezeCard;
 
         private LevelSpec spec;
@@ -37,75 +37,98 @@ namespace PicPair.Game
 
         protected override void Build()
         {
-            // Top bar
+            layoutProfile = GameUILayoutProfile.Load();
+            // Compact controls on the left and compact run information on the right.
             var top = UIKit.Rect("TopBar", Root).Place(new Vector2(0.5f, 1f), new Vector2(0, -20), new Vector2(0, 130), new Vector2(0.5f, 1f));
             top.anchorMin = new Vector2(0, 1);
             top.anchorMax = new Vector2(1, 1);
-            top.offsetMin = new Vector2(30, -150);
-            top.offsetMax = new Vector2(-30, -20);
+            top.offsetMin = new Vector2(30, -125);
+            top.offsetMax = new Vector2(-30, -10);
 
             var pause = UIKit.IconButton(top, "blue", "pause", 116, OpenPause);
             ((RectTransform)pause.transform).Place(new Vector2(0, 0.5f), new Vector2(0, 0), new Vector2(116, 122), new Vector2(0, 0.5f));
 
-            var lvPill = UIKit.Img(top, Art.Ui("pill_dark"), "LevelPill", true).rectTransform;
-            lvPill.Place(new Vector2(0, 0.5f), new Vector2(140, 0), new Vector2(300, 100), new Vector2(0, 0.5f));
-            levelText = UIKit.Text(lvPill, "", 46, Color.white, Art.SoftMaterial);
-            levelText.rectTransform.Stretch(10, 10, 0, 6);
+            var infoPill = UIKit.Img(top, Art.Ui("pill_dark"), "RunInfo", true).rectTransform;
+            infoPill.Place(new Vector2(1, 0.5f), new Vector2(0, 0), new Vector2(230, 120), new Vector2(1, 0.5f));
+            levelText = UIKit.Text(infoPill, "", 32, Color.white, Art.SoftMaterial, TextAlignmentOptions.Center);
+            levelText.rectTransform.anchorMin = new Vector2(0, 1);
+            levelText.rectTransform.anchorMax = new Vector2(1, 1);
+            levelText.rectTransform.pivot = new Vector2(0.5f, 1);
+            levelText.rectTransform.anchoredPosition = new Vector2(0, -15);
+            levelText.rectTransform.sizeDelta = new Vector2(-30, 38);
             levelText.textWrappingMode = TextWrappingModes.NoWrap;
+            levelText.enableAutoSizing = true;
+            levelText.fontSizeMin = 23;
+            levelText.fontSizeMax = 32;
 
-            // Vertical timer beside the board. Keep it in the open gutter before the power-ups.
+            // The vertical timer owns the right gutter, under the compact level/score strip.
             timerRoot = UIKit.Rect("Timer", Root);
-            // The x offset is the right edge of the bar; -205 centres it in the gutter at 16:9
-            // and keeps the full 72 px bar between the board and the power-up cards.
-            timerRoot.Place(new Vector2(1, 0.5f), new Vector2(-205, -60), new Vector2(72, 620), new Vector2(1, 0.5f));
+            timerRoot.Place(new Vector2(1, 0.5f), new Vector2(-50, -100), new Vector2(80, 690), new Vector2(1, 0.5f));
             var tbg = UIKit.Img(timerRoot, Art.Ui("bar_bg"), "BG", true);
-            tbg.rectTransform.Stretch(0, 0, -6, -6);
+            tbg.rectTransform.anchorMin = new Vector2(0.5f, 0);
+            tbg.rectTransform.anchorMax = new Vector2(0.5f, 1);
+            tbg.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            tbg.rectTransform.anchoredPosition = Vector2.zero;
+            tbg.rectTransform.sizeDelta = new Vector2(80, 0);
             timerFill = UIKit.Img(timerRoot, Art.Ui("bar_fill"), "Fill", true, UIKit.Mint);
             timerFillRt = timerFill.rectTransform;
             timerFillRt.anchorMin = new Vector2(0.5f, 0);
-            timerFillRt.anchorMax = new Vector2(0.5f, 0);
-            timerFillRt.pivot = new Vector2(0.5f, 0);
-            timerFillRt.anchoredPosition = new Vector2(0, 12);
-            timerMaxHeight = 500;
-            timerFillRt.sizeDelta = new Vector2(42, timerMaxHeight);
-            var clockBg = UIKit.Img(timerRoot, Art.Ui("circle"), "ClockBg", false, Art.Theme.Hud);
-            clockBg.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -36), new Vector2(78, 78));
-            timerIcon = UIKit.Img(clockBg.transform, Art.Icon("clock"), "Clock");
-            timerIcon.rectTransform.Stretch(16, 16, 14, 18);
+            timerFillRt.anchorMax = new Vector2(0.5f, 1);
+            timerFillRt.pivot = new Vector2(0.5f, 0.5f);
+            timerFillRt.anchoredPosition = new Vector2(0, 20);
+            timerFillRt.sizeDelta = new Vector2(50, -40);
+            var timerReadout = UIKit.Img(timerRoot, Art.Ui("pill_dark"), "TimerReadout", true);
+            timerReadout.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, 50), new Vector2(90, 95), new Vector2(0.5f, 0.5f));
+            timerIcon = UIKit.Img(timerReadout.transform, Art.Icon("clock"), "Clock");
+            timerIcon.rectTransform.Stretch(20, 20, 9.45f, 9.45f);
+            timerText = UIKit.Text(timerReadout.transform, "5:00", 28, Color.white, Art.SoftMaterial, TextAlignmentOptions.Center);
+            timerText.rectTransform.Stretch(10, 10, 22.5f, 22.5f);
+            timerText.textWrappingMode = TextWrappingModes.NoWrap;
 
-            // Score
-            var scorePill = UIKit.Img(top, Art.Ui("pill_dark"), "ScorePill", true).rectTransform;
-            scorePill.Place(new Vector2(1, 0.5f), new Vector2(0, 0), new Vector2(340, 100), new Vector2(1, 0.5f));
-            var star = UIKit.Img(scorePill, Art.Ui("star_full"), "Star");
-            star.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(10, 4), new Vector2(110, 110));
-            scoreText = UIKit.Text(scorePill, "0", 52, Color.white, Art.SoftMaterial, TextAlignmentOptions.Right);
-            scoreText.rectTransform.Stretch(110, 30, 0, 6);
+            // The right-side HUD is stacked vertically: level above, score below.
+            var star = UIKit.Img(infoPill, Art.Ui("star_full"), "Star");
+            star.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(-70, 20), new Vector2(38, 38));
+            scoreText = UIKit.Text(infoPill, "0", 32, Color.white, Art.SoftMaterial, TextAlignmentOptions.Center);
+            scoreText.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(30, 20), new Vector2(130, 40));
+            scoreText.enableAutoSizing = true;
+            scoreText.fontSizeMin = 20;
+            scoreText.fontSizeMax = 32;
             comboText = UIKit.Text(Root, "", 54, UIKit.Gold, Art.TitleMaterial);
-            comboText.rectTransform.Place(new Vector2(1, 1), new Vector2(-200, -200), new Vector2(420, 80));
+            comboText.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -20), new Vector2(500, 64));
             comboText.textWrappingMode = TextWrappingModes.NoWrap;
 
-            // Left: rule panel
+            // Left: stage rule and all three support actions, grouped together for thumb reach.
             var rule = UIKit.Panel(Root, "panel_blue", "Rule").rectTransform;
-            rule.Place(new Vector2(0, 0.5f), new Vector2(30, -60), new Vector2(200, 340), new Vector2(0, 0.5f));
-            ruleIcons = UIKit.Rect("Icons", rule).Place(new Vector2(0.5f, 1f), new Vector2(0, -95), new Vector2(170, 110));
-            ruleText = UIKit.Text(rule, "", 30, Color.white, Art.SoftMaterial);
-            ruleText.rectTransform.Stretch(16, 16, 160, 50);
+            rule.Place(new Vector2(0, 0.5f), new Vector2(30, 218), new Vector2(200, 240), new Vector2(0, 0.5f));
+            ruleIcons = UIKit.Rect("Icons", rule).Place(new Vector2(0.5f, 1f), new Vector2(0, -20), new Vector2(130, 72));
+            ruleTitleText = UIKit.Text(rule, "", 24, UIKit.Gold, Art.SoftMaterial);
+            ruleTitleText.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 120), new Vector2(176, 32));
+            ruleTitleText.textWrappingMode = TextWrappingModes.NoWrap;
+            ruleTitleText.enableAutoSizing = true;
+            ruleTitleText.fontSizeMin = 18;
+            ruleTitleText.fontSizeMax = 24;
+            ruleText = UIKit.Text(rule, "", 23, Color.white, Art.SoftMaterial);
+            // Keep the rule caption well inside the card's lower bevel. The extra
+            // bottom inset is especially important on compact mobile viewports.
+            ruleText.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 80), new Vector2(176, 46));
             ruleText.enableAutoSizing = true;
-            ruleText.fontSizeMin = 18;
-            ruleText.fontSizeMax = 30;
+            ruleText.fontSizeMin = 16;
+            ruleText.fontSizeMax = 22;
 
-            // Right: power-ups
-            var powers = UIKit.Rect("Powers", Root).Place(new Vector2(1, 0.5f), new Vector2(-30, -60), new Vector2(180, 640), new Vector2(1, 0.5f));
-            hintCard = PowerCard.Create(powers, "hint", "hint", new Color32(255, 216, 77, 255), new Vector2(0, 210), UseHint);
+            var powers = UIKit.Rect("Powers", Root).Place(new Vector2(0, 0.5f), new Vector2(50, -190), new Vector2(150, 240), new Vector2(0, 0.5f));
+            hintCard = PowerCard.Create(powers, "hint", "hint", new Color32(255, 216, 77, 255), new Vector2(0, 195), UseHint);
             shuffleCard = PowerCard.Create(powers, "shuffle", "shuffle", new Color32(180, 140, 255, 255), new Vector2(0, 0), UseShuffle);
-            freezeCard = PowerCard.Create(powers, "freeze", "freeze", new Color32(91, 192, 248, 255), new Vector2(0, -210), UseFreeze);
+            freezeCard = PowerCard.Create(powers, "freeze", "freeze", new Color32(91, 192, 248, 255), new Vector2(0, -195), UseFreeze);
 
             // Board
             boardArea = UIKit.Rect("BoardArea", Root);
+            // Match the user's edited PicPair prefab: board area is inset equally
+            // from the left/right and slightly from the top/bottom. BoardView then
+            // fits the 9x16 grid into this exact rectangle at every resolution.
             boardArea.anchorMin = Vector2.zero;
             boardArea.anchorMax = Vector2.one;
-            boardArea.offsetMin = new Vector2(235, 12);
-            boardArea.offsetMax = new Vector2(-215, -130);
+            boardArea.offsetMin = new Vector2(260, 50);
+            boardArea.offsetMax = new Vector2(-260, -50);
             board = BoardView.Create(boardArea);
             board.Matched += OnMatched;
             board.Mismatched += () =>
@@ -121,6 +144,25 @@ namespace PicPair.Game
             loadingText = UIKit.LocText(loadPlate.transform, "generating", 46, Color.white, Art.SoftMaterial);
             loadingText.rectTransform.Stretch(30, 30, 0, 4);
             loadingText.transform.parent.gameObject.SetActive(false);
+
+            // Saved GameUILayout is the source for live positions, anchors and sizes.
+            if (layoutProfile != null) layoutProfile.Apply((RectTransform)Root);
+            Canvas.ForceUpdateCanvases();
+            ConfigureTimerFill();
+        }
+
+        private void ConfigureTimerFill()
+        {
+            if (timerFillRt == null || timerRoot == null) return;
+            timerFillBottomInset = Mathf.Max(0, timerFillRt.offsetMin.y);
+            timerFillTopInset = Mathf.Max(0, -timerFillRt.offsetMax.y);
+            timerFillWidth = Mathf.Max(1, timerFillRt.rect.width);
+            timerFillRt.anchorMin = new Vector2(0.5f, 0);
+            timerFillRt.anchorMax = new Vector2(0.5f, 0);
+            timerFillRt.pivot = new Vector2(0.5f, 0);
+            timerFillRt.anchoredPosition = new Vector2(0, timerFillBottomInset);
+            timerMaxHeight = Mathf.Max(1, timerRoot.rect.height - timerFillBottomInset - timerFillTopInset);
+            timerFillRt.sizeDelta = new Vector2(timerFillWidth, timerMaxHeight);
         }
 
         // ------------------------------------------------------------ level flow
@@ -136,15 +178,25 @@ namespace PicPair.Game
         public void ResumeSavedRun()
         {
             var saved = SaveSystem.Data.activePairRun;
-            if (saved == null || saved.rows <= 0 || saved.cols <= 0 || saved.tiles == null || saved.frozen == null ||
-                saved.tiles.Length != saved.rows * saved.cols || saved.frozen.Length != saved.tiles.Length)
+            if (saved == null) return;
+
+            level = Mathf.Clamp(saved.level, 1, 100000);
+            string savedSet = saved.photoSet ?? "";
+            bool knownSet = savedSet == "" || savedSet == Pictures.PokemonSetId || savedSet == Pictures.StorybookSetId ||
+                savedSet == Pictures.FoodPixelSetId || Pictures.HasInstalledPack(savedSet) || App.I.Photos.Find(savedSet) != null;
+            if (!knownSet) savedSet = "";
+            SaveSystem.Data.photoSet = savedSet;
+
+            spec = LevelSpec.For(level, Pictures.Available);
+            if (!saved.IsRestorable(spec))
             {
+                Debug.LogWarning("[PicPair] The saved pair run is invalid; starting a fresh board for the same level.");
                 SaveSystem.ClearPairRun();
+                App.I.Toast(Loc.T("continue_recovered"));
+                StartCoroutine(BuildLevel(++buildToken, null));
                 return;
             }
-            SaveSystem.Data.photoSet = saved.photoSet ?? "";
             SaveSystem.Save();
-            level = Mathf.Max(1, saved.level);
             StartCoroutine(BuildLevel(++buildToken, saved));
         }
 
@@ -154,6 +206,7 @@ namespace PicPair.Game
             ending = false;
             revived = false;
             board.Clear();
+            board.InputEnabled = false;
             score = 0;
             combo = 0;
             mismatches = 0;
@@ -187,45 +240,74 @@ namespace PicPair.Game
                 var task = Task.Run(() => LevelGenerator.Generate(spec));
                 while (!task.IsCompleted) yield return null;
                 if (token != buildToken) yield break;
-                if (task.IsFaulted)
+                if (task.IsFaulted || task.IsCanceled)
                 {
-                    Debug.LogException(task.Exception);
-                    App.I.Toast("Error");
+                    HandleLevelBuildFailure(token, resume, task.Exception ?? new System.Exception("Level generation was cancelled."));
                     yield break;
                 }
                 levelBoard = task.Result;
             }
             if (token != buildToken) yield break;
+            try
+            {
+                // Pick this level's pictures: photos of the chosen set first, then animals.
+                var (typeSprites, typePhoto) = Pictures.Pick(spec.Types, spec.Seed);
+                if (typeSprites == null || typePhoto == null || typeSprites.Length == 0 || typePhoto.Length != typeSprites.Length)
+                    throw new System.InvalidOperationException("No usable pictures are available for this level.");
+
+                Canvas.ForceUpdateCanvases();
+                board.Build(levelBoard, typeSprites, typePhoto, spec.Seed);
+                if (levelBoard.Remaining <= 0) throw new System.InvalidOperationException("The restored board is empty.");
+                board.InputEnabled = true;
+                loadingText.transform.parent.gameObject.SetActive(false);
+                timeTotal = resume != null ? Mathf.Max(1f, resume.timeTotal) : 300f;
+                timeLeft = resume != null ? Mathf.Clamp(resume.timeLeft, 0f, timeTotal) : timeTotal;
+                freezeLeft = resume != null ? Mathf.Max(0f, resume.freezeLeft) : 0f;
+                if (resume != null)
+                {
+                    score = resume.score;
+                    mismatches = resume.mismatches;
+                    hints = Mathf.Clamp(resume.hints, 0, StartHints);
+                    shuffles = Mathf.Clamp(resume.shuffles, 0, StartShuffles);
+                    freezes = Mathf.Clamp(resume.freezes, 0, StartFreezes);
+                    revived = resume.revived;
+                }
+                UpdateRulePanel();
+                UpdateHud();
+                if (resume == null)
+                {
+                    Banner();
+                    AudioFx.Play(Sfx.Whoosh);
+                    if (!ShowPhaseIntro()) running = true;
+                }
+                else running = timeLeft > 0f && levelBoard.Remaining > 0;
+                SaveCheckpoint();
+            }
+            catch (System.Exception e)
+            {
+                HandleLevelBuildFailure(token, resume, e);
+            }
+        }
+
+        private void HandleLevelBuildFailure(int token, PairRunSave resume, System.Exception error)
+        {
+            if (token != buildToken) return;
+            if (error != null) Debug.LogWarning("[PicPair] Could not build pair level: " + error);
+            running = false;
+            ending = false;
+            board.Clear();
+            board.InputEnabled = false;
             loadingText.transform.parent.gameObject.SetActive(false);
-
-            // Pick this level's pictures: photos of the chosen set first, then animals.
-            var (typeSprites, typePhoto) = Pictures.Pick(spec.Types, spec.Seed);
-
-            Canvas.ForceUpdateCanvases();
-            board.Build(levelBoard, typeSprites, typePhoto, spec.Seed);
-            board.InputEnabled = true;
-            timeTotal = resume != null ? Mathf.Max(1f, resume.timeTotal) : 300f;
-            timeLeft = resume != null ? Mathf.Clamp(resume.timeLeft, 0f, timeTotal) : timeTotal;
-            freezeLeft = resume != null ? Mathf.Max(0f, resume.freezeLeft) : 0f;
             if (resume != null)
             {
-                score = resume.score;
-                mismatches = resume.mismatches;
-                hints = resume.hints;
-                shuffles = resume.shuffles;
-                freezes = resume.freezes;
-                revived = resume.revived;
+                SaveSystem.ClearPairRun();
+                App.I.Toast(Loc.T("continue_recovered"));
+                StartCoroutine(BuildLevel(++buildToken, null));
+                return;
             }
-            UpdateRulePanel();
-            UpdateHud();
-            if (resume == null)
-            {
-                Banner();
-                AudioFx.Play(Sfx.Whoosh);
-                if (!ShowPhaseIntro()) running = true;
-            }
-            else running = timeLeft > 0f && levelBoard.Remaining > 0;
-            SaveCheckpoint();
+            SaveSystem.ClearPairRun();
+            App.I.Toast(Loc.T("pair_build_error"));
+            App.I.ShowLevels(GameMode.Pair);
         }
 
         public void SaveCheckpoint()
@@ -335,20 +417,23 @@ namespace PicPair.Game
             {
                 case ShiftMode.None:
                     var s = UIKit.Img(ruleIcons, Art.Ui("star_full"), "S");
-                    s.rectTransform.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(110, 110));
+                    s.rectTransform.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(96, 96));
+                    if (layoutProfile != null) layoutProfile.ApplyOne((RectTransform)Root, s.rectTransform);
                     break;
-                case ShiftMode.Down: Arrow(Vector2.zero, 90, 110); break;
-                case ShiftMode.Up: Arrow(Vector2.zero, -90, 110); break;
-                case ShiftMode.Left: Arrow(Vector2.zero, 0, 110); break;
-                case ShiftMode.Right: Arrow(Vector2.zero, 180, 110); break;
-                case ShiftMode.CenterH: Arrow(new Vector2(-40, 0), 180); Arrow(new Vector2(40, 0), 0); break;
-                case ShiftMode.OutwardH: Arrow(new Vector2(-40, 0), 0); Arrow(new Vector2(40, 0), 180); break;
-                case ShiftMode.CenterV: Arrow(new Vector2(0, 28), 90, 70); Arrow(new Vector2(0, -28), -90, 70); break;
-                case ShiftMode.OutwardV: Arrow(new Vector2(0, 28), -90, 70); Arrow(new Vector2(0, -28), 90, 70); break;
+                case ShiftMode.Down: Arrow(Vector2.zero, 90, 96); break;
+                case ShiftMode.Up: Arrow(Vector2.zero, -90, 96); break;
+                case ShiftMode.Left: Arrow(Vector2.zero, 0, 96); break;
+                case ShiftMode.Right: Arrow(Vector2.zero, 180, 96); break;
+                case ShiftMode.CenterH: Arrow(new Vector2(-34, 0), 180, 78); Arrow(new Vector2(34, 0), 0, 78); break;
+                case ShiftMode.OutwardH: Arrow(new Vector2(-34, 0), 0, 78); Arrow(new Vector2(34, 0), 180, 78); break;
+                case ShiftMode.CenterV: Arrow(new Vector2(0, 24), 90, 68); Arrow(new Vector2(0, -24), -90, 68); break;
+                case ShiftMode.OutwardV: Arrow(new Vector2(0, 24), -90, 68); Arrow(new Vector2(0, -24), 90, 68); break;
             }
             // Phases 1-3 are named after their shift rule, so only the rule is shown there (no repeated words).
             bool showPhase = spec.Phase == 0 || spec.Phase >= 4;
-            ruleText.text = (showPhase ? "<color=#FFD84D>" + Loc.T("phase_" + spec.Phase) + "</color>\n" : "") + Loc.T("shift_" + spec.Shift);
+            ruleTitleText.gameObject.SetActive(showPhase);
+            ruleTitleText.text = showPhase ? Loc.T("phase_" + spec.Phase) : "";
+            ruleText.text = Loc.T("shift_" + spec.Shift);
             ruleIcons.localScale = Vector3.zero;
             ruleIcons.ScaleTo(1f, 0.5f, Ease.OutElastic, null, 0.4f);
         }
@@ -498,6 +583,7 @@ namespace PicPair.Game
         {
             levelText.text = Loc.T("level_n", level);
             scoreText.text = score.ToString("N0");
+            timerText.text = FormatTime(timeLeft);
             hintCard.SetCount(hints);
             shuffleCard.SetCount(shuffles);
             freezeCard.SetCount(freezes);
@@ -533,12 +619,21 @@ namespace PicPair.Game
             }
 
             float frac = Mathf.Clamp01(timeLeft / Mathf.Max(1, timeTotal));
-            timerMaxHeight = Mathf.Max(1, timerRoot.rect.height - 120);
-            timerFillRt.sizeDelta = new Vector2(42, timerMaxHeight * frac);
+            timerText.text = FormatTime(timeLeft);
+            // BG inset is -6 at each end; keep a small visual margin instead of
+            // leaving the old 120px gap above a full timer at the start of a run.
+            timerMaxHeight = Mathf.Max(1, timerRoot.rect.height - timerFillBottomInset - timerFillTopInset);
+            timerFillRt.sizeDelta = new Vector2(timerFillWidth, timerMaxHeight * frac);
             Color c = freezeLeft > 0 ? UIKit.Sky : frac > 0.5f ? UIKit.Mint : frac > 0.25f ? UIKit.Gold : UIKit.Coral;
             timerFill.color = Color.Lerp(timerFill.color, c, dt * 6f);
             timerIcon.sprite = Art.Icon(freezeLeft > 0 ? "freeze" : "clock");
             timerIcon.rectTransform.localEulerAngles = new Vector3(0, 0, freezeLeft > 0 ? Time.unscaledTime * 60 : (frac < 0.25f ? Mathf.Sin(Time.unscaledTime * 20) * 10 : 0));
+        }
+
+        private static string FormatTime(float seconds)
+        {
+            int remaining = Mathf.Max(0, Mathf.CeilToInt(seconds));
+            return (remaining / 60) + ":" + (remaining % 60).ToString("00");
         }
 
         // ------------------------------------------------------------ dev helpers (used by the screenshot tour)

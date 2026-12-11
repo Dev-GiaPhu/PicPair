@@ -50,6 +50,8 @@ namespace PicPair.Services
             ["continue_saved"] = ("Saved game in progress", "Màn chơi đang lưu dở"),
             ["continue_question"] = ("Continue your game?", "Tiếp tục ván đang chơi?"),
             ["continue_prompt"] = ("You have an unfinished game. Continue where you left off?", "Bạn đang có một màn chơi dở. Bạn muốn tiếp tục từ chỗ đã lưu không?"),
+            ["continue_recovered"] = ("This saved board could not be restored. A fresh board for the same level is ready.", "Không thể khôi phục bàn chơi đã lưu. Một bàn mới của cùng màn đã được tạo."),
+            ["pair_build_error"] = ("The board could not be loaded. Please start the level again.", "Không tải được bàn chơi. Hãy thử bắt đầu màn này lại."),
             ["restart"] = ("Restart", "Chơi lại"),
             ["home"] = ("Home", "Trang chủ"),
             ["main_menu"] = ("Main menu", "Về menu chính"),

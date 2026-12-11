@@ -1,0 +1,1208 @@
+{
+    "version": 1,
+    "referenceResolution": {
+        "x": 1920.0,
+        "y": 1080.0
+    },
+    "uiScaleMode": 1,
+    "screenMatchMode": 0,
+    "matchWidthOrHeight": 0.5,
+    "rects": [
+        {
+            "path": "TopBar#0",
+            "anchorMin": {
+                "x": 0.0,
+                "y": 1.0
+            },
+            "anchorMax": {
+                "x": 1.0,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 1.0
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": -10.0
+            },
+            "sizeDelta": {
+                "x": -60.0,
+                "y": 115.0
+            }
+        },
+        {
+            "path": "TopBar#0/Btn_pause#0",
+            "anchorMin": {
+                "x": 0.0,
+                "y": 0.5
+            },
+            "anchorMax": {
+                "x": 0.0,
+                "y": 0.5
+            },
+            "pivot": {
+                "x": 0.0,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "sizeDelta": {
+                "x": 116.0,
+                "y": 122.0
+            }
+        },
+        {
+            "path": "TopBar#0/Btn_pause#0/Visual#0",
+            "anchorMin": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "anchorMax": {
+                "x": 1.0,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "sizeDelta": {
+                "x": 0.0,
+                "y": 0.0
+            }
+        },
+        {
+            "path": "TopBar#0/Btn_pause#0/Visual#0/Content#0",
+            "anchorMin": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "anchorMax": {
+                "x": 1.0,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 8.0
+            },
+            "sizeDelta": {
+                "x": -32.0,
+                "y": -28.0
+            }
+        },
+        {
+            "path": "TopBar#0/Btn_pause#0/Visual#0/Content#0/Icon#0",
+            "anchorMin": {
+                "x": 0.0,
+                "y": 1.0
+            },
+            "anchorMax": {
+                "x": 0.0,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 42.0,
+                "y": -47.0
+            },
+            "sizeDelta": {
+                "x": 64.95999908447266,
+                "y": 64.95999908447266
+            }
+        },
+        {
+            "path": "TopBar#0/RunInfo#0",
+            "anchorMin": {
+                "x": 1.0,
+                "y": 0.5
+            },
+            "anchorMax": {
+                "x": 1.0,
+                "y": 0.5
+            },
+            "pivot": {
+                "x": 1.0,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "sizeDelta": {
+                "x": 230.0,
+                "y": 120.0
+            }
+        },
+        {
+            "path": "TopBar#0/RunInfo#0/Text#0",
+            "anchorMin": {
+                "x": 0.0,
+                "y": 1.0
+            },
+            "anchorMax": {
+                "x": 1.0,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 1.0
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": -15.0
+            },
+            "sizeDelta": {
+                "x": -30.0,
+                "y": 38.0
+            }
+        },
+        {
+            "path": "TopBar#0/RunInfo#0/Star#0",
+            "anchorMin": {
+                "x": 0.5,
+                "y": 0.0
+            },
+            "anchorMax": {
+                "x": 0.5,
+                "y": 0.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.0
+            },
+            "anchoredPosition": {
+                "x": -70.0,
+                "y": 20.0
+            },
+            "sizeDelta": {
+                "x": 38.0,
+                "y": 38.0
+            }
+        },
+        {
+            "path": "TopBar#0/RunInfo#0/Text#1",
+            "anchorMin": {
+                "x": 0.5,
+                "y": 0.0
+            },
+            "anchorMax": {
+                "x": 0.5,
+                "y": 0.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.0
+            },
+            "anchoredPosition": {
+                "x": 29.999908447265626,
+                "y": 20.0
+            },
+            "sizeDelta": {
+                "x": 130.0,
+                "y": 40.0
+            }
+        },
+        {
+            "path": "Timer#0",
+            "anchorMin": {
+                "x": 1.0,
+                "y": 0.5
+            },
+            "anchorMax": {
+                "x": 1.0,
+                "y": 0.5
+            },
+            "pivot": {
+                "x": 1.0,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": -50.0,
+                "y": -100.0
+            },
+            "sizeDelta": {
+                "x": 80.0,
+                "y": 690.0
+            }
+        },
+        {
+            "path": "Timer#0/BG#0",
+            "anchorMin": {
+                "x": 0.5,
+                "y": 0.0
+            },
+            "anchorMax": {
+                "x": 0.5,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "sizeDelta": {
+                "x": 80.0,
+                "y": 0.0
+            }
+        },
+        {
+            "path": "Timer#0/Fill#0",
+            "anchorMin": {
+                "x": 0.5,
+                "y": 0.0
+            },
+            "anchorMax": {
+                "x": 0.5,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.0
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 20.0
+            },
+            "sizeDelta": {
+                "x": 50.0,
+                "y": -40.0
+            }
+        },
+        {
+            "path": "Timer#0/TimerReadout#0",
+            "anchorMin": {
+                "x": 0.5,
+                "y": 1.0
+            },
+            "anchorMax": {
+                "x": 0.5,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 50.0
+            },
+            "sizeDelta": {
+                "x": 90.0,
+                "y": 95.0
+            }
+        },
+        {
+            "path": "Timer#0/TimerReadout#0/Clock#0",
+            "anchorMin": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "anchorMax": {
+                "x": 1.0,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 34.45000076293945
+            },
+            "sizeDelta": {
+                "x": -40.0,
+                "y": -18.900001525878908
+            }
+        },
+        {
+            "path": "Timer#0/TimerReadout#0/Text#0",
+            "anchorMin": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "anchorMax": {
+                "x": 1.0,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": -7.5
+            },
+            "sizeDelta": {
+                "x": -20.0,
+                "y": -45.0
+            }
+        },
+        {
+            "path": "Text#0",
+            "anchorMin": {
+                "x": 0.5,
+                "y": 1.0
+            },
+            "anchorMax": {
+                "x": 0.5,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 1.0
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "sizeDelta": {
+                "x": 500.0,
+                "y": 60.0
+            }
+        },
+        {
+            "path": "Rule#0",
+            "anchorMin": {
+                "x": 0.0,
+                "y": 0.5
+            },
+            "anchorMax": {
+                "x": 0.0,
+                "y": 0.5
+            },
+            "pivot": {
+                "x": 0.0,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 30.0,
+                "y": 218.0
+            },
+            "sizeDelta": {
+                "x": 200.0,
+                "y": 240.0
+            }
+        },
+        {
+            "path": "Rule#0/Icons#0",
+            "anchorMin": {
+                "x": 0.5,
+                "y": 1.0
+            },
+            "anchorMax": {
+                "x": 0.5,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 1.0
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": -25.0
+            },
+            "sizeDelta": {
+                "x": 130.0,
+                "y": 72.0
+            }
+        },
+        {
+            "path": "Rule#0/Icons#0/S#0",
+            "anchorMin": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchorMax": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "sizeDelta": {
+                "x": 96.0,
+                "y": 96.0
+            }
+        },
+        {
+            "path": "Rule#0/Text#0",
+            "anchorMin": {
+                "x": 0.5,
+                "y": 0.0
+            },
+            "anchorMax": {
+                "x": 0.5,
+                "y": 0.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 114.5999984741211
+            },
+            "sizeDelta": {
+                "x": 176.0,
+                "y": 32.0
+            }
+        },
+        {
+            "path": "Rule#0/Text#1",
+            "anchorMin": {
+                "x": 0.5,
+                "y": 0.0
+            },
+            "anchorMax": {
+                "x": 0.5,
+                "y": 0.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 89.19999694824219
+            },
+            "sizeDelta": {
+                "x": 176.0,
+                "y": 46.0
+            }
+        },
+        {
+            "path": "Powers#0",
+            "anchorMin": {
+                "x": 0.0,
+                "y": 0.5
+            },
+            "anchorMax": {
+                "x": 0.0,
+                "y": 0.5
+            },
+            "pivot": {
+                "x": 0.0,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 50.0,
+                "y": -190.0
+            },
+            "sizeDelta": {
+                "x": 150.0,
+                "y": 240.0
+            }
+        },
+        {
+            "path": "Powers#0/Btn_#0",
+            "anchorMin": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchorMax": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 195.0
+            },
+            "sizeDelta": {
+                "x": 170.0,
+                "y": 190.0
+            }
+        },
+        {
+            "path": "Powers#0/Btn_#0/Visual#0",
+            "anchorMin": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "anchorMax": {
+                "x": 1.0,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "sizeDelta": {
+                "x": 0.0,
+                "y": 0.0
+            }
+        },
+        {
+            "path": "Powers#0/Btn_#0/Visual#0/Content#0",
+            "anchorMin": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "anchorMax": {
+                "x": 1.0,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 8.0
+            },
+            "sizeDelta": {
+                "x": -32.0,
+                "y": -28.0
+            }
+        },
+        {
+            "path": "Powers#0/Btn_#0/Visual#0/Circle#0",
+            "anchorMin": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchorMax": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 36.0
+            },
+            "sizeDelta": {
+                "x": 92.0,
+                "y": 92.0
+            }
+        },
+        {
+            "path": "Powers#0/Btn_#0/Visual#0/Circle#0/Icon#0",
+            "anchorMin": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "anchorMax": {
+                "x": 1.0,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 2.0
+            },
+            "sizeDelta": {
+                "x": -28.0,
+                "y": -28.0
+            }
+        },
+        {
+            "path": "Powers#0/Btn_#0/Visual#0/hint#0",
+            "anchorMin": {
+                "x": 0.5,
+                "y": 0.0
+            },
+            "anchorMax": {
+                "x": 0.5,
+                "y": 0.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 58.0
+            },
+            "sizeDelta": {
+                "x": 136.0,
+                "y": 62.0
+            }
+        },
+        {
+            "path": "Powers#0/Btn_#0/Visual#0/Badge#0",
+            "anchorMin": {
+                "x": 1.0,
+                "y": 1.0
+            },
+            "anchorMax": {
+                "x": 1.0,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": -14.0,
+                "y": -10.0
+            },
+            "sizeDelta": {
+                "x": 64.0,
+                "y": 64.0
+            }
+        },
+        {
+            "path": "Powers#0/Btn_#0/Visual#0/Badge#0/Text#0",
+            "anchorMin": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "anchorMax": {
+                "x": 1.0,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 2.0
+            },
+            "sizeDelta": {
+                "x": 0.0,
+                "y": -4.0
+            }
+        },
+        {
+            "path": "Powers#0/Btn_#1",
+            "anchorMin": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchorMax": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "sizeDelta": {
+                "x": 170.0,
+                "y": 190.0
+            }
+        },
+        {
+            "path": "Powers#0/Btn_#1/Visual#0",
+            "anchorMin": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "anchorMax": {
+                "x": 1.0,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "sizeDelta": {
+                "x": 0.0,
+                "y": 0.0
+            }
+        },
+        {
+            "path": "Powers#0/Btn_#1/Visual#0/Content#0",
+            "anchorMin": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "anchorMax": {
+                "x": 1.0,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 8.0
+            },
+            "sizeDelta": {
+                "x": -32.0,
+                "y": -28.0
+            }
+        },
+        {
+            "path": "Powers#0/Btn_#1/Visual#0/Circle#0",
+            "anchorMin": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchorMax": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 36.0
+            },
+            "sizeDelta": {
+                "x": 92.0,
+                "y": 92.0
+            }
+        },
+        {
+            "path": "Powers#0/Btn_#1/Visual#0/Circle#0/Icon#0",
+            "anchorMin": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "anchorMax": {
+                "x": 1.0,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 2.0
+            },
+            "sizeDelta": {
+                "x": -28.0,
+                "y": -28.0
+            }
+        },
+        {
+            "path": "Powers#0/Btn_#1/Visual#0/shuffle#0",
+            "anchorMin": {
+                "x": 0.5,
+                "y": 0.0
+            },
+            "anchorMax": {
+                "x": 0.5,
+                "y": 0.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 58.0
+            },
+            "sizeDelta": {
+                "x": 136.0,
+                "y": 62.0
+            }
+        },
+        {
+            "path": "Powers#0/Btn_#1/Visual#0/Badge#0",
+            "anchorMin": {
+                "x": 1.0,
+                "y": 1.0
+            },
+            "anchorMax": {
+                "x": 1.0,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": -14.0,
+                "y": -10.0
+            },
+            "sizeDelta": {
+                "x": 64.0,
+                "y": 64.0
+            }
+        },
+        {
+            "path": "Powers#0/Btn_#1/Visual#0/Badge#0/Text#0",
+            "anchorMin": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "anchorMax": {
+                "x": 1.0,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 2.0
+            },
+            "sizeDelta": {
+                "x": 0.0,
+                "y": -4.0
+            }
+        },
+        {
+            "path": "Powers#0/Btn_#2",
+            "anchorMin": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchorMax": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": -195.0
+            },
+            "sizeDelta": {
+                "x": 170.0,
+                "y": 190.0
+            }
+        },
+        {
+            "path": "Powers#0/Btn_#2/Visual#0",
+            "anchorMin": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "anchorMax": {
+                "x": 1.0,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "sizeDelta": {
+                "x": 0.0,
+                "y": 0.0
+            }
+        },
+        {
+            "path": "Powers#0/Btn_#2/Visual#0/Content#0",
+            "anchorMin": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "anchorMax": {
+                "x": 1.0,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 8.0
+            },
+            "sizeDelta": {
+                "x": -32.0,
+                "y": -28.0
+            }
+        },
+        {
+            "path": "Powers#0/Btn_#2/Visual#0/Circle#0",
+            "anchorMin": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchorMax": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 36.0
+            },
+            "sizeDelta": {
+                "x": 92.0,
+                "y": 92.0
+            }
+        },
+        {
+            "path": "Powers#0/Btn_#2/Visual#0/Circle#0/Icon#0",
+            "anchorMin": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "anchorMax": {
+                "x": 1.0,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 2.0
+            },
+            "sizeDelta": {
+                "x": -28.0,
+                "y": -28.0
+            }
+        },
+        {
+            "path": "Powers#0/Btn_#2/Visual#0/freeze#0",
+            "anchorMin": {
+                "x": 0.5,
+                "y": 0.0
+            },
+            "anchorMax": {
+                "x": 0.5,
+                "y": 0.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 58.0
+            },
+            "sizeDelta": {
+                "x": 136.0,
+                "y": 62.0
+            }
+        },
+        {
+            "path": "Powers#0/Btn_#2/Visual#0/Badge#0",
+            "anchorMin": {
+                "x": 1.0,
+                "y": 1.0
+            },
+            "anchorMax": {
+                "x": 1.0,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": -14.0,
+                "y": -10.0
+            },
+            "sizeDelta": {
+                "x": 64.0,
+                "y": 64.0
+            }
+        },
+        {
+            "path": "Powers#0/Btn_#2/Visual#0/Badge#0/Text#0",
+            "anchorMin": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "anchorMax": {
+                "x": 1.0,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 2.0
+            },
+            "sizeDelta": {
+                "x": 0.0,
+                "y": -4.0
+            }
+        },
+        {
+            "path": "BoardArea#0",
+            "anchorMin": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "anchorMax": {
+                "x": 1.0,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "sizeDelta": {
+                "x": -520.0,
+                "y": -100.0
+            }
+        },
+        {
+            "path": "BoardArea#0/Board#0",
+            "anchorMin": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "anchorMax": {
+                "x": 1.0,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "sizeDelta": {
+                "x": 0.0,
+                "y": 0.0
+            }
+        },
+        {
+            "path": "BoardArea#0/Board#0/Tiles#0",
+            "anchorMin": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchorMax": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "sizeDelta": {
+                "x": 0.0,
+                "y": 0.0
+            }
+        },
+        {
+            "path": "BoardArea#0/Board#0/Lines#0",
+            "anchorMin": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchorMax": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "sizeDelta": {
+                "x": 0.0,
+                "y": 0.0
+            }
+        },
+        {
+            "path": "LoadingPlate#0",
+            "anchorMin": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchorMax": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "sizeDelta": {
+                "x": 700.0,
+                "y": 110.0
+            }
+        },
+        {
+            "path": "LoadingPlate#0/generating#0",
+            "anchorMin": {
+                "x": 0.0,
+                "y": 0.0
+            },
+            "anchorMax": {
+                "x": 1.0,
+                "y": 1.0
+            },
+            "pivot": {
+                "x": 0.5,
+                "y": 0.5
+            },
+            "anchoredPosition": {
+                "x": 0.0,
+                "y": 2.0
+            },
+            "sizeDelta": {
+                "x": -60.0,
+                "y": -4.0
+            }
+        }
+    ]
+}

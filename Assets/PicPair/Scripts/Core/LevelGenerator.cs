@@ -29,13 +29,9 @@ namespace PicPair.Core
             return 4;
         }
 
-        private static readonly (int r, int c)[] Sizes =
-        {
-            (6, 10), (7, 10), (7, 12), (8, 12), (8, 14),   // 1-5
-            (7, 12), (8, 12), (8, 14), (8, 14), (9, 14),   // 6-10
-            (8, 14), (8, 14), (9, 14), (9, 16), (9, 16),   // 11-15
-            (8, 14), (9, 14), (9, 16), (9, 16), (9, 18),   // 16-20
-        };
+        // Every Pair level uses the classic Kawai board footprint: 9 rows x 16 columns.
+        private const int BoardRows = 9;
+        private const int BoardCols = 16;
 
         private static readonly ShiftMode[] MixedModes =
         {
@@ -51,17 +47,8 @@ namespace PicPair.Core
             var rng = new Random(level * 7919 + 13);
             var spec = new LevelSpec { Level = level, Seed = level * 104729 + 7, Phase = PhaseOf(level) };
 
-            if (level <= Sizes.Length)
-            {
-                (spec.Rows, spec.Cols) = Sizes[level - 1];
-            }
-            else
-            {
-                // Endless: alternate between the largest boards.
-                int k = (level - 21) % 3;
-                spec.Rows = 9;
-                spec.Cols = k == 0 ? 16 : 18;
-            }
+            spec.Rows = BoardRows;
+            spec.Cols = BoardCols;
 
             switch (spec.Phase)
             {

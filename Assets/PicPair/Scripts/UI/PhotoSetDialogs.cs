@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using PicPair.Game;
 using PicPair.Images;
@@ -23,6 +24,18 @@ namespace PicPair.UI
             var d = Create<SetPickerDialog>();
             d.mode = mode;
             d.Fill(preferredSet);
+        }
+
+        private void OnEnable() => Pictures.InstalledPacksChanged += RefreshInstalledPacks;
+        private void OnDisable() => Pictures.InstalledPacksChanged -= RefreshInstalledPacks;
+
+        private void RefreshInstalledPacks()
+        {
+            if (grid == null || !isActiveAndEnabled) return;
+            string keep = chosen;
+            for (int i = grid.childCount - 1; i >= 0; i--) Destroy(grid.GetChild(i).gameObject);
+            cards.Clear();
+            Fill(keep);
         }
 
         protected override void Build()
@@ -198,16 +211,60 @@ namespace PicPair.UI
     {
         protected override Vector2 Size => new Vector2(1280, 900);
         private RectTransform grid;
+        private ScrollRect packScroll;
         private TextMeshProUGUI status;
         private Action returnToPicker;
         private readonly List<Texture2D> previewTextures = new List<Texture2D>();
+        private readonly Dictionary<string, PackCardView> packCards = new Dictionary<string, PackCardView>(StringComparer.OrdinalIgnoreCase);
         private GameObject retryButton;
+        private int catalogRequestId;
+
+        private sealed class PackCardView
+        {
+            public RemotePicturePackEntry Pack;
+            public PicButton Button;
+            public Image ButtonBackground, ButtonIcon;
+            public TextMeshProUGUI ButtonLabel;
+            public Coroutine Spinner;
+        }
 
         public static void Open(Action onReturnToPicker)
         {
             var dialog = Create<DownloadPacksDialog>();
             dialog.returnToPicker = onReturnToPicker;
             dialog.LoadCatalog();
+        }
+
+        private void OnEnable()
+        {
+            if (App.I != null) App.I.PicturePackDownloadStateChanged += OnPicturePackDownloadStateChanged;
+        }
+
+        private void OnDisable()
+        {
+            if (App.I != null) App.I.PicturePackDownloadStateChanged -= OnPicturePackDownloadStateChanged;
+        }
+
+        private void OnPicturePackDownloadStateChanged(string id)
+        {
+            // Refresh only this card. Re-fetching the catalog here reset the ScrollRect to the
+            // top whenever any download started or finished, making packs appear to jump.
+            if (this != null && isActiveAndEnabled && packCards.TryGetValue(id, out var card))
+            {
+                float scrollPosition = packScroll != null ? packScroll.verticalNormalizedPosition : 1f;
+                RefreshPackCard(card);
+                // Keep the reader on the same row even if Unity recalculates the masked
+                // content after the button label/icon changes.
+                StartCoroutine(RestorePackListPosition(scrollPosition));
+            }
+        }
+
+        private IEnumerator RestorePackListPosition(float position)
+        {
+            yield return null;
+            if (packScroll == null || !isActiveAndEnabled) yield break;
+            Canvas.ForceUpdateCanvases();
+            packScroll.verticalNormalizedPosition = position;
         }
 
         protected override void Build()
@@ -241,23 +298,25 @@ namespace PicPair.UI
             layout.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             layout.constraintCount = 1;
             grid.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            var scroll = view.gameObject.AddComponent<ScrollRect>();
-            scroll.viewport = view;
-            scroll.content = grid;
-            scroll.horizontal = false;
-            scroll.scrollSensitivity = 40;
+            packScroll = view.gameObject.AddComponent<ScrollRect>();
+            packScroll.viewport = view;
+            packScroll.content = grid;
+            packScroll.horizontal = false;
+            packScroll.scrollSensitivity = 40;
         }
 
         private void LoadCatalog()
         {
+            int requestId = ++catalogRequestId;
             if (retryButton != null) retryButton.SetActive(false);
             status.text = Loc.T("expansion_packs_loading");
+            packCards.Clear();
             for (int i = grid.childCount - 1; i >= 0; i--) Destroy(grid.GetChild(i).gameObject);
             foreach (var texture in previewTextures) if (texture != null) Destroy(texture);
             previewTextures.Clear();
             App.I.FetchPicturePackCatalog((catalog, error) =>
             {
-                if (this == null) return;
+                if (this == null || requestId != catalogRequestId) return;
                 if (!string.IsNullOrEmpty(error))
                 {
                     status.text = Loc.T("expansion_packs_error");
@@ -307,9 +366,18 @@ namespace PicPair.UI
             var version = UIKit.Text(root, string.IsNullOrWhiteSpace(pack.version) ? "" : "v" + pack.version, 24, new Color(UIKit.Ink.r, UIKit.Ink.g, UIKit.Ink.b, 0.62f), null, TextAlignmentOptions.Left);
             version.rectTransform.Place(new Vector2(0, 0), new Vector2(310, 22), new Vector2(200, 34), new Vector2(0, 0));
             bool isInstalled = Pictures.HasInstalledPack(pack.id);
-            string buttonKey = isInstalled ? "pack_remove" : "pack_download";
-            var button = UIKit.Button(root, isInstalled ? "red" : "green", buttonKey, isInstalled ? "trash" : "plus", new Vector2(250, 88), null, 32);
+            var button = UIKit.Button(root, isInstalled ? "red" : "green", isInstalled ? "pack_remove" : "pack_download", isInstalled ? "trash" : "plus", new Vector2(250, 88), null, 32);
             ((RectTransform)button.transform).Place(new Vector2(1, 0), new Vector2(-18, 18), new Vector2(250, 88), new Vector2(1, 0));
+            var card = new PackCardView
+            {
+                Pack = pack,
+                Button = button,
+                ButtonBackground = button.Visual.GetComponent<Image>(),
+                ButtonIcon = button.Visual.Find("Content/Icon")?.GetComponent<Image>(),
+                ButtonLabel = button.GetComponentInChildren<TextMeshProUGUI>()
+            };
+            packCards[pack.id] = card;
+            RefreshPackCard(card);
 
             App.I.FetchPicturePackPreview(pack, texture =>
             {
@@ -323,12 +391,48 @@ namespace PicPair.UI
                 aspect.aspectRatio = texture.height == 0 ? 1f : (float)texture.width / texture.height;
                 previewMark.gameObject.SetActive(false);
             });
-            if (isInstalled)
+        }
+
+        private void RefreshPackCard(PackCardView card)
+        {
+            if (card == null || card.Button == null) return;
+            string id = card.Pack.id;
+            bool isInstalled = Pictures.HasInstalledPack(id);
+            bool isDownloading = App.I.IsPicturePackDownloading(id);
+            string style = isInstalled ? "red" : isDownloading ? "yellow" : "green";
+            string key = isInstalled ? "pack_remove" : isDownloading ? "pack_downloading" : "pack_download";
+            if (card.ButtonBackground != null) card.ButtonBackground.sprite = Art.Ui("button_" + style);
+            if (card.ButtonIcon != null)
             {
-                var picButton = button.GetComponent<PicButton>();
-                if (picButton != null) picButton.OnClick = () => App.I.Confirm(Loc.T("remove_pack_confirm", name), () =>
+                card.ButtonIcon.sprite = Art.Icon(isInstalled ? "trash" : isDownloading ? "retry" : "plus");
+                card.ButtonIcon.rectTransform.localEulerAngles = Vector3.zero;
+            }
+            if (card.Spinner != null)
+            {
+                StopCoroutine(card.Spinner);
+                card.Spinner = null;
+            }
+            if (isDownloading && card.ButtonIcon != null) card.Spinner = StartCoroutine(SpinDownloadIcon(card.ButtonIcon.rectTransform));
+            if (card.ButtonLabel != null)
+            {
+                var locLabel = card.ButtonLabel.GetComponent<LocLabel>();
+                if (locLabel != null) locLabel.Key = key;
+                card.ButtonLabel.text = Loc.T(key);
+            }
+            card.Button.Interactable = !isDownloading;
+            if (isDownloading)
+            {
+                card.Button.OnClick = null;
+                // PicButton dims disabled controls. Keep the animated retry glyph and
+                // "Downloading…" label at full contrast while still rejecting clicks.
+                var canvasGroup = card.Button.GetComponent<CanvasGroup>();
+                if (canvasGroup != null) canvasGroup.alpha = 1f;
+            }
+            else if (isInstalled)
+            {
+                card.Button.OnClick = () => App.I.Confirm(Loc.T("remove_pack_confirm", LocalizedPackName(card.Pack)), () =>
                 {
-                    if (!Pictures.RemoveInstalledPack(pack.id))
+                    if (!Pictures.RemoveInstalledPack(id))
                     {
                         status.text = Loc.T("pack_remove_error");
                         return;
@@ -336,29 +440,32 @@ namespace PicPair.UI
                     Close();
                     Tween.Delay(0.22f, () => returnToPicker?.Invoke());
                 });
-                return;
             }
-            var text = button.GetComponentInChildren<TextMeshProUGUI>();
-            var component = button.GetComponent<PicButton>();
-            if (component != null) component.OnClick = () =>
+            else card.Button.OnClick = () => StartPackDownload(card);
+        }
+
+        private static string LocalizedPackName(RemotePicturePackEntry pack) =>
+            Loc.Current == Lang.Vi ? (string.IsNullOrWhiteSpace(pack.nameVi) ? pack.id : pack.nameVi) :
+            (string.IsNullOrWhiteSpace(pack.nameEn) ? pack.id : pack.nameEn);
+
+        private void StartPackDownload(PackCardView card)
+        {
+            if (App.I.IsPicturePackDownloading(card.Pack.id)) return;
+            App.I.DownloadPicturePack(card.Pack, error =>
             {
-                component.enabled = false;
-                if (text != null) text.text = Loc.T("pack_downloading");
-                App.I.DownloadPicturePack(pack, error =>
-                {
-                    if (this == null) return;
-                    if (!string.IsNullOrEmpty(error))
-                    {
-                        Debug.LogWarning("[PicPair] Expansion pack download failed: " + error);
-                        status.text = Loc.T("pack_download_error");
-                        if (text != null) text.text = Loc.T("pack_download");
-                        component.enabled = true;
-                        return;
-                    }
-                    Close();
-                    Tween.Delay(0.22f, () => returnToPicker?.Invoke());
-                });
-            };
+                if (this == null || string.IsNullOrEmpty(error)) return;
+                Debug.LogWarning("[PicPair] Expansion pack download failed: " + error);
+                status.text = Loc.T("pack_download_error");
+            });
+        }
+
+        private IEnumerator SpinDownloadIcon(RectTransform icon)
+        {
+            while (icon != null)
+            {
+                icon.Rotate(0, 0, -260f * Time.unscaledDeltaTime);
+                yield return null;
+            }
         }
 
         private void OnDestroy()

@@ -88,6 +88,7 @@ namespace PicPair.Game
             new[] { "dratini", "dragonite" },
         };
         public static IReadOnlyList<InstalledPicturePack> InstalledPacks => installedPacks;
+        public static event Action InstalledPacksChanged;
         public static string PacksFolder => Path.Combine(PhotoStore.BaseFolder, "packs");
         public static bool HasInstalledPack(string id) => FindInstalled(id) != null;
         public static InstalledPicturePack GetInstalledPack(string id) => FindInstalled(id);
@@ -135,6 +136,13 @@ namespace PicPair.Game
             {
                 try { LoadPack(folder); }
                 catch (Exception e) { Debug.LogWarning("[PicPair] Skipped an invalid image pack: " + e.Message); }
+            }
+            var listeners = InstalledPacksChanged;
+            if (listeners == null) return;
+            foreach (Action listener in listeners.GetInvocationList())
+            {
+                try { listener(); }
+                catch (Exception e) { Debug.LogException(e); }
             }
         }
 
