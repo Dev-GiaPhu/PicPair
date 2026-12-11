@@ -55,7 +55,9 @@ namespace PicPair.Game
 
             // Vertical timer beside the board. Keep it in the open gutter before the power-ups.
             timerRoot = UIKit.Rect("Timer", Root);
-            timerRoot.Place(new Vector2(1, 0.5f), new Vector2(-290, -60), new Vector2(72, 620), new Vector2(1, 0.5f));
+            // The x offset is the right edge of the bar; -205 centres it in the gutter at 16:9
+            // and keeps the full 72 px bar between the board and the power-up cards.
+            timerRoot.Place(new Vector2(1, 0.5f), new Vector2(-205, -60), new Vector2(72, 620), new Vector2(1, 0.5f));
             var tbg = UIKit.Img(timerRoot, Art.Ui("bar_bg"), "BG", true);
             tbg.rectTransform.Stretch(0, 0, -6, -6);
             timerFill = UIKit.Img(timerRoot, Art.Ui("bar_fill"), "Fill", true, UIKit.Mint);
